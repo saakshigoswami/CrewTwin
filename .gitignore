@@ -15,6 +15,7 @@ venv/
 *.out
 build/
 bin/
+qnx/bin/
 
 # Recorded data / local captures
 data/*.csv

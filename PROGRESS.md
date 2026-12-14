@@ -3,23 +3,30 @@
 ## Phase 1: Host Bridge & Packet Spec
 - **Status:** DONE
 - **Completed:**
-  - Repository skeleton (`README.md`, `LICENSE`, `.gitignore`, `Makefile`, `config/qnx_target.env.example`, `config/crewtwin.conf`, `qnx/` stubs).
-  - Packet format documented in `docs/PACKET_FORMAT.md` and defined in `qnx/common/msg.h` (packed, little-endian, default 4 ch, 250 Hz, 25 samples/pkt, UDP port 5005).
-  - Python bridge (`bridge/packet.py`, `bridge/synthetic.py`, `bridge/eeg_source.py`, `bridge/bridge.py`) and diagnostic listener (`tools/udp_listen.py`).
-  - Unit tests in `bridge/tests/` (`6 passed` via pytest).
+  - Repository skeleton, `docs/PACKET_FORMAT.md`, `qnx/common/msg.h`, `bridge/` (`packet.py`, `synthetic.py`, `eeg_source.py`, `bridge.py`), `tools/udp_listen.py`, `bridge/tests/` (`6 passed`).
 
 ## Phase 2: Processing & Decision Libraries (Plain C99) + Host Harness
-- **Status:** IN PROGRESS
-- **Next:** Implement `qnx/dsp/dsp_lib.{h,c}`, `qnx/state/state_lib.{h,c}`, `host/pipeline/`, `host/tests/`, and run end-to-end host synthetic check.
+- **Status:** DONE
+- **Completed:**
+  - `qnx/dsp/dsp_lib.{h,c}`: biquad filters (0.5 Hz HP, 40 Hz LP, 50 Hz notch), radix-2 FFT + Hann window band power, MAD blink detector, signal quality (`line_noise_ratio`, `hf_noise_ratio`, flat/saturated, `signal_poor`).
+  - `qnx/state/state_lib.{h,c}`: `D`, `L`, `E` indices, 60 s Welford baseline + z-scores, optional adaptive baseline, hysteresis state machine, confidence, `crewtwin.conf` loader, flushed flight-recorder CSV.
+  - `host/pipeline/main.c` and `host/tests/test_host.c` (`5/5` C99 unit tests passed with `gcc -std=c99 -Werror`).
+  - End-to-end synthetic check passed across all 4 phases (`CALIBRATING` -> `OK` -> `ALERT_DROWSY` -> `OK` -> `CAUTION_OVERLOADED` -> `ALERT_DROWSY`); results recorded in `docs/RESULTS.md`.
 
 ## Phase 3: QNX Processes (`acq`, `dsp`, `state`, `ui`, `supervisor`)
-- **Status:** PENDING
+- **Status:** DONE (built with `qcc -Vgcc_ntox86_64`; VM runtime `NOT YET RUN` — no `config/qnx_target.env`)
+- **Completed:**
+  - `qnx/common/msg.h` (IPC structs), `qnx/common/util.{h,c}` (`CLOCK_MONOTONIC`, `SCHED_FIFO`, `name_open` retry, 500 ms `MsgSendPulse` heartbeat).
+  - `qnx/acq/main.c`, `qnx/dsp/main.c`, `qnx/state/main.c`, `qnx/ui/main.c`, `qnx/supervisor/main.c`.
+  - `qnx/Makefile`, `qnx/run/start.sh`, `qnx/run/stop.sh`, `qnx/run/demo_kill_dsp.sh`, `tools/deploy.ps1`.
 
 ## Phase 4: Latency & Load Tools
-- **Status:** PENDING
+- **Status:** DONE (built `loadgen` with `qcc`; VM experiments `NOT YET RUN`)
+- **Completed:**
+  - `tools/loadgen.c`, `tools/latency_report.py`, `docs/QNX_RUN.md`, and `NOT YET RUN` tables in `docs/RESULTS.md`.
 
-## Phase 5: Live Amplifier (`docs/AMPLIFIER.md` check)
-- **Status:** PENDING (skipped unless `docs/AMPLIFIER.md` is provided)
+## Phase 5: Live Amplifier
+- **Status:** SKIPPED (`docs/AMPLIFIER.md` not present; `AmplifierSource` placeholder preserved)
 
 ## Phase 6: Documentation & Submission Pack
-- **Status:** PENDING
+- **Status:** IN PROGRESS

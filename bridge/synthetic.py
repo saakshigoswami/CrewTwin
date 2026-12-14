@@ -46,9 +46,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         {
             "name": "workload",
             "duration_s": 60.0,
-            "theta_uv": {"Fp1": 8.0, "Fp2": 8.0, "Fz": 24.0, "Pz": 8.0},
-            "alpha_uv": {"Fp1": 10.0, "Fp2": 10.0, "Fz": 10.0, "Pz": 4.0},
-            "beta_uv": 12.0,
+            "theta_uv": {"Fp1": 6.0, "Fp2": 6.0, "Fz": 24.0, "Pz": 5.0},
+            "alpha_uv": {"Fp1": 8.0, "Fp2": 8.0, "Fz": 8.0, "Pz": 4.0},
+            "beta_uv": 16.0,
             "blink_duration_s": 0.25,
         },
         {
@@ -57,7 +57,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "theta_uv": 24.0,
             "alpha_uv": 28.0,
             "beta_uv": 3.0,
-            "blink_duration_s": 0.55,
+            "blink_duration_s": 1.10,
         },
     ],
 }
