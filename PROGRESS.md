@@ -14,7 +14,7 @@
   - End-to-end synthetic check passed across all 4 phases (`CALIBRATING` -> `OK` -> `ALERT_DROWSY` -> `OK` -> `CAUTION_OVERLOADED` -> `ALERT_DROWSY`); results recorded in `docs/RESULTS.md`.
 
 ## Phase 3: QNX Processes (`acq`, `dsp`, `state`, `ui`, `supervisor`)
-- **Status:** DONE (built with `qcc -Vgcc_ntox86_64`; VM runtime `NOT YET RUN` — no `config/qnx_target.env`)
+- **Status:** DONE (built with `qcc -Vgcc_ntox86_64`; live end-to-end UDP -> `acq` -> `dsp` -> `state` -> `ui` and `slay dsp` supervisor restart verified on QNX 8.0 QEMU VM)
 - **Completed:**
   - `qnx/common/msg.h` (IPC structs), `qnx/common/util.{h,c}` (`CLOCK_MONOTONIC`, `SCHED_FIFO`, `name_open` retry, 500 ms `MsgSendPulse` heartbeat).
   - `qnx/acq/main.c`, `qnx/dsp/main.c`, `qnx/state/main.c`, `qnx/ui/main.c`, `qnx/supervisor/main.c`.

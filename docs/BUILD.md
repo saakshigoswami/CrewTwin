@@ -4,7 +4,7 @@
 
 - **QNX SDP Version:** QNX SDP 8.0.6
 - **Target:** QNX 8.0 `x86_64` virtual machine created with `mkqnximage`
-- **VM platform:** `<fill in: vbox | vmware | qemu>`
+- **VM platform:** `qemu` (`qemu-system-x86_64.exe` on Windows 11)
 - **Toolchain:** `qcc -Vgcc_ntox86_64` from QNX SDP 8.0.6 on a Windows 11 host (use `QNX_ARCH=aarch64le` only if targeting ARM64)
 - **Host C99 Compiler:** MinGW-w64 `gcc` (WinLibs UCRT) for host unit tests and CSV pipeline
 - **Host Python:** Python 3.10+ with `pytest`
