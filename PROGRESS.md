@@ -29,4 +29,7 @@
 - **Status:** SKIPPED (`docs/AMPLIFIER.md` not present; `AmplifierSource` placeholder preserved)
 
 ## Phase 6: Documentation & Submission Pack
-- **Status:** IN PROGRESS
+- **Status:** DONE
+- **Completed:**
+  - `README.md`, `docs/BUILD.md`, `docs/QNX_EVIDENCE.md`, `docs/ARCHITECTURE.md`, `docs/DEVPOST_DESCRIPTION.md` (505 words), `docs/DEMO_SCRIPT.md`, `docs/LIMITS.md`, `docs/RESULTS.md`, `docs/QNX_RUN.md`.
+  - Clean verification: `pytest` (6/6), `test_host.exe` (5/5), `qcc -Vgcc_ntox86_64` clean build of all 6 QNX binaries (`acq`, `dsp`, `state`, `ui`, `supervisor`, `loadgen`).
