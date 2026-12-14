@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# C / QNX build artifacts
+*.o
+*.a
+*.so
+*.exe
+*.out
+build/
+bin/
+
+# Recorded data / local captures
+data/*.csv
+!data/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
