@@ -18,6 +18,7 @@ _HTML_PATH = _TOOLS_DIR / "dashboard.html"
 _THREE_PATH = _TOOLS_DIR / "three.min.js"
 _CAPTAIN_PATH = _TOOLS_DIR / "captain3d.js"
 _FLIGHT_IMG = _TOOLS_DIR / "pilot_flight.jpg"
+_DROWSY_IMG = _TOOLS_DIR / "pilot_drowsy.jpg"
 _SLEEP_IMG = _TOOLS_DIR / "pilot_sleep.jpg"
 
 
@@ -111,6 +112,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if self.path == "/pilot_flight.jpg" and _FLIGHT_IMG.is_file():
             body = _FLIGHT_IMG.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if self.path == "/pilot_drowsy.jpg" and _DROWSY_IMG.is_file():
+            body = _DROWSY_IMG.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(body)))

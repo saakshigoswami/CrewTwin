@@ -197,7 +197,9 @@
       <!-- CENTER: PHOTOREALISTIC PILOT + LIVE HOLOGRAPHIC ORGANS -->
       <div class="twin-stage">
         <div id="actor-flight" class="twin-actor">
-          <img src="/pilot_flight.jpg" alt="Captain Digital Twin" />
+          <img id="img-alert" src="/pilot_flight.jpg" alt="Captain Digital Twin" />
+          <img id="img-drowsy" src="/pilot_drowsy.jpg" alt="Drowsy Captain Digital Twin"
+               style="position:absolute; inset:0; margin:auto; opacity:0; transition:opacity 0.18s ease;" />
         </div>
         <canvas id="holo-flight" width="640" height="540"></canvas>
       </div>
@@ -420,6 +422,7 @@ function drawTimeline() {
 
 // ================= HOLOGRAPHIC ORGAN OVERLAY + LIVE WAVEFORMS =================
 let wavePhase = 0;
+let lastBlinkAt = 0;
 const ecgBuf = new Array(160).fill(0);
 const respBuf = new Array(160).fill(0);
 const eegBufs = [new Array(160).fill(0), new Array(160).fill(0), new Array(160).fill(0), new Array(160).fill(0)];
@@ -439,7 +442,7 @@ function drawHologram(canvasId, opts) {
   // Anatomical Brain + 10-20 EEG Sensor Mapping over cranium
   const brainY = opts.sleep ? h * 0.28 : h * 0.145;
   const brainPulse = 0.65 + 0.35 * Math.sin(t * 3.8);
-  const brainCol = opts.rem ? '244,63,94' : '92,225,230';
+  const brainCol = opts.brainRgb ? opts.brainRgb : (opts.rem ? '244,63,94' : '92,225,230');
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
 
@@ -614,12 +617,28 @@ function stepLiveWaves() {
   drawSingleWave('cv-ecg', ecgBuf, '#5ce1e6', 22);
   drawSingleWave('cv-resp', respBuf, '#60a5fa', 22);
 
-  // Subtle breathing/nodding on pilot portrait
+  // Subtle breathing/nodding + drowsy facial expression cross-fade & real-time blinks
+  const nowMs = performance.now();
+  const blinkIntervalMs = 60000 / Math.max(5, qnxData.blink || 15);
+  if (nowMs - lastBlinkAt > blinkIntervalMs) lastBlinkAt = nowMs;
+  const isBlinking = (nowMs - lastBlinkAt) < (qnxData.long_blink ? 550 : 200);
+
+  let drowsyOpacity = 0.0;
+  if (qnxData.state === 'ALERT_DROWSY') drowsyOpacity = 1.0;
+  else if (qnxData.state === 'CAUTION_DROWSY') drowsyOpacity = 0.65;
+  else if (qnxData.zD > 0.5) drowsyOpacity = Math.min(0.45, qnxData.zD * 0.25);
+  if (isBlinking) drowsyOpacity = Math.max(drowsyOpacity, 0.92);
+
+  const drowsyImg = document.getElementById('img-drowsy');
+  if (drowsyImg) drowsyImg.style.opacity = drowsyOpacity.toFixed(2);
+
   const actor = document.getElementById('actor-flight');
-  const drowsyNod = qnxData.state === 'ALERT_DROWSY' ? 8 : qnxData.state === 'CAUTION_DROWSY' ? 4 : 0;
+  const drowsyNod = qnxData.state === 'ALERT_DROWSY' ? 10 : qnxData.state === 'CAUTION_DROWSY' ? 5 : 0;
   actor.style.transform = `translateY(${drowsyNod + resp * 2.5}px) scale(${1 + resp * 0.008})`;
 
-  drawHologram('holo-flight', { hr: simHR, rr: simRR, apnea: false, sleep: false, rem: false });
+  const brainStateColor = (qnxData.state === 'ALERT_DROWSY') ? '248,113,113' :
+                          (qnxData.state === 'CAUTION_DROWSY' || qnxData.state === 'CAUTION_OVERLOADED') ? '251,191,36' : '92,225,230';
+  drawHologram('holo-flight', { hr: simHR, rr: simRR, apnea: false, sleep: false, rem: false, brainRgb: brainStateColor });
 
   const sl = window._sleepState || { stage: 'N2', isApnea: false };
   drawHologram('holo-sleep', { hr: 60, rr: 12, apnea: sl.isApnea, sleep: true, rem: sl.stage === 'REM' });
