@@ -122,6 +122,7 @@
   .tag { font: 700 9px/1 var(--mono); letter-spacing: .6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
   .tag-qnx { color: var(--ok); background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.35); }
   .tag-sim { color: var(--warn); background: rgba(251,191,36,0.10); border: 1px solid rgba(251,191,36,0.3); }
+  .tag-live { color: #04130d; background: var(--ok); border: 1px solid var(--ok); box-shadow: 0 0 10px rgba(52,211,153,0.45); }
   .tag-info { color: var(--blue); background: rgba(91,157,255,0.10); border: 1px solid rgba(91,157,255,0.3); }
   canvas { display: block; width: 100%; }
 
@@ -269,6 +270,7 @@
       <div class="seg" id="sex-seg"><button data-sex="male" class="on">Male</button><button data-sex="female">Female</button></div>
       <span class="chip" id="chip-clock">T+ <b>00:00:00</b></span>
       <span class="chip" id="chip-link">LINK</span>
+      <span class="chip" id="chip-vit">VITALS <b>SIM</b></span>
       <span class="chip" id="chip-lat">LAT <b>—</b></span>
       <span id="state-pill" class="pill st-CALIBRATING">CALIBRATING</span>
     </div>
@@ -301,10 +303,10 @@
     </div>
 
     <div class="strip">
-      <div class="panel"><div class="ptitle"><span>ECG · Lead II</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-hr" style="color:#4fe3ee">—<i>BPM</i></div><canvas id="cv-ecg"></canvas></div>
-      <div class="panel"><div class="ptitle"><span>PPG · Pulse oximetry</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-spo2" style="color:#fb7185">—<i>% SpO₂</i></div><canvas id="cv-ppg"></canvas></div>
-      <div class="panel"><div class="ptitle"><span>Respiration · Chest band</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-rr" style="color:#5b9dff">—<i>br/min</i></div><canvas id="cv-resp"></canvas></div>
-      <div class="panel"><div class="ptitle"><span>EDA · Skin conductance</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-eda" style="color:#a78bfa">—<i>µS</i></div><canvas id="cv-eda"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>ECG · Lead II</span><span id="tgw-ecg" class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-hr" style="color:#4fe3ee">—<i>BPM</i></div><canvas id="cv-ecg"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>PPG · Pulse oximetry</span><span id="tgw-ppg" class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-spo2" style="color:#fb7185">—<i>% SpO₂</i></div><canvas id="cv-ppg"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>Respiration · Chest band</span><span id="tgw-resp" class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-rr" style="color:#5b9dff">—<i>br/min</i></div><canvas id="cv-resp"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>EDA · Skin conductance</span><span id="tgw-eda" class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-eda" style="color:#a78bfa">—<i>µS</i></div><canvas id="cv-eda"></canvas></div>
     </div>
 
     <div class="sec-hdr"><span id="tiles-title">Crew health &amp; performance parameters</span><span id="tiles-sub"></span></div>
@@ -384,7 +386,7 @@
   <section id="tab-sleep" class="pane">
     <div class="sleep-grid">
       <div class="stage" style="min-height:560px">
-        <div class="actor"><img src="/pilot_sleep.jpg" alt="Sleeping crew twin" /></div>
+        <div class="actor"><img id="sl-img" src="/pilot_sleep.jpg" alt="Sleeping crew twin" /></div>
         <canvas id="holo-sleep"></canvas>
         <div class="scan"></div>
         <div class="stage-top"><div class="id-card">REST PERIOD · <b id="sl-role">PILOT</b><br>STAGE <b id="sl-stage2">—</b> · <b id="sl-clock">00:00</b></div></div>
@@ -452,7 +454,7 @@
 
   <div class="footer">
     Research prototype — <b>not a medical device</b>. EEG-derived indices (D, L, E), state machine and flight log run on QNX 8.0 and are research proxies with unvalidated placeholder thresholds.
-    ECG, PPG, respiration, EDA, environment, G-load, radiation and sleep PSG panels are <b>simulated</b> and tagged SIM to show the multimodal twin.
+    ECG, PPG, respiration, EDA, environment, G-load, radiation and sleep PSG panels are <b>simulated</b> (tag SIM) unless fed through the vitals channel (<code>bridge.vitals</code>, UDP 5007), which switches them to LIVE; vitals bypass QNX.
   </div>
 </div>
 
@@ -481,15 +483,25 @@ const PORTRAITS = {
   astro_male:   '/astro_male.jpg',
   astro_female: '/astro_female.jpg'
 };
+const DROWSY_PORTRAITS = {
+  pilot_male:   '/pilot_drowsy.jpg',
+  pilot_female: '/pilot_female_drowsy.jpg',
+  astro_male:   '/astro_male_drowsy.jpg',
+  astro_female: '/astro_female_drowsy.jpg'
+};
+const SLEEP_PORTRAITS = {
+  male:   '/pilot_sleep.jpg',
+  female: '/sleep_female.jpg'
+};
 function updateTwinProfile() {
   document.body.classList.toggle('role-astro', role === 'astro');
   const key = role + '_' + sex;
   const img = $('img-alert');
   if (img && PORTRAITS[key]) img.src = PORTRAITS[key];
-  if (!(role === 'pilot' && sex === 'male')) {
-    const dr = $('img-drowsy');
-    if (dr) dr.style.opacity = '0';
-  }
+  const dr = $('img-drowsy');
+  if (dr && DROWSY_PORTRAITS[key]) dr.src = DROWSY_PORTRAITS[key];
+  const slImg = $('sl-img');
+  if (slImg && SLEEP_PORTRAITS[sex]) slImg.src = SLEEP_PORTRAITS[sex];
 }
 let Q = { state: 'CALIBRATING', t: 0, conf: 0.2, D: 1.8, L: 0.2, E: 0.55, theta: 20, alpha: 80, beta: 60, gamma: 10,
           zD: 0, zL: 0, zE: 0, blink: 15, long_blink: 0, poor: 0, lat_us: 0, drops: 0 };
@@ -515,6 +527,7 @@ es.onmessage = ev => {
     logEvent(`SUPERVISOR: ${d.proc.toUpperCase()} restarted — ${d.reason}`, 2);
     return;
   }
+  if (d.type === 'vitals') { ingestVitals(d); return; }
   if (d.type !== 'state') return;
   lastRx = performance.now(); live = true;
   ingest(d);
@@ -523,6 +536,20 @@ function ingest(d) {
   if (d.state !== Q.state) logEvent(`STATE → ${d.state}`, d.state === 'OK' ? 0 : d.state === 'CALIBRATING' ? 0 : d.state === 'ALERT_DROWSY' ? 2 : 1);
   Q = d;
   latHist.push(d.lat_us || 0); if (latHist.length > 60) latHist.shift();
+}
+
+/* ---------- Vitals channel (bridge.vitals → UDP 5007 → server → SSE) ----------
+   Any field that keeps arriving (< 5 s old) overrides the simulation and its tile reads LIVE. */
+const VITALS_TO_P = { hr: 'hr', hrv: 'hrv', spo2: 'spo2', rr: 'rr', sys: 'sys', dia: 'dia', core: 'core', skin: 'skin', eda: 'eda',
+  hydr: 'hydr', gz: 'gz', cab_alt: 'cabAlt', pvt: 'pvt', sdr: 'sdr', co2: 'co2', ppo2: 'ppo2', rad: 'rad', debt: 'debt', circ: 'circ' };
+const liveV = {};            // P-key -> { v, ts }
+const LIVE_MS = 5000;
+const isLive = pk => !!liveV[pk] && performance.now() - liveV[pk].ts < LIVE_MS;
+const liveCount = () => Object.keys(liveV).filter(isLive).length;
+let vitalsWasLive = false;
+function ingestVitals(d) {
+  const now = performance.now();
+  for (const k in VITALS_TO_P) if (typeof d[k] === 'number') liveV[VITALS_TO_P[k]] = { v: d[k], ts: now };
 }
 
 /* ---------- Demo generator (used only when QNX is not streaming) ---------- */
@@ -562,7 +589,7 @@ function stepPhys(dt) {
   simT += dt;
   const s = Q.state, load = s === 'CAUTION_OVERLOADED', drow = s === 'ALERT_DROWSY' || s === 'CAUTION_DROWSY';
   const cyc = (simT % 40) / 40;
-  const gz = role === 'pilot' ? 1 + (cyc > .72 && cyc < .86 ? 4.2 * Math.sin((cyc - .72) / .14 * Math.PI) : 0) : 1;
+  const gz = isLive('gz') ? liveV.gz.v : role === 'pilot' ? 1 + (cyc > .72 && cyc < .86 ? 4.2 * Math.sin((cyc - .72) / .14 * Math.PI) : 0) : 1;
   const tg = {
     hr: (load ? 95 : drow ? 58 : 72) + (gz - 1) * 7, hrv: load ? 24 : drow ? 66 : 52, rr: load ? 19 : drow ? 11 : 14,
     spo2: (drow ? 97.1 : 98.4) - (gz - 1) * .35, sys: (load ? 136 : drow ? 108 : 118) + (gz - 1) * 4, dia: load ? 88 : drow ? 68 : 76,
@@ -575,8 +602,10 @@ function stepPhys(dt) {
     rad: .6 + .5 * Math.pow(Math.max(0, Math.sin(simT / 55)), 8) * 4 + .08 * Math.sin(simT / 7),
     debt: 1.2 + simT / 900 + (drow ? .6 : 0), circ: .7 + (drow ? .9 : 0) + simT / 3000,
   };
-  for (const k in tg) P[k] = lerp(P[k], tg[k], k === 'gz' ? 1 : .06) + (['hr', 'rr', 'eda', 'sys'].includes(k) ? (Math.random() - .5) * .25 : 0);
-  P.gz = gz; P.hrv = clamp(P.hrv, 8, 120);
+  for (const k in tg) { if (!isLive(k)) P[k] = lerp(P[k], tg[k], k === 'gz' ? 1 : .06) + (['hr', 'rr', 'eda', 'sys'].includes(k) ? (Math.random() - .5) * .25 : 0); }
+  if (!isLive('gz')) P.gz = gz;
+  for (const k in liveV) if (isLive(k)) P[k] = liveV[k].v;   // real values win over the model
+  P.hrv = clamp(P.hrv, 8, 120);
 }
 setInterval(() => stepPhys(.25), 250);
 
@@ -621,7 +650,7 @@ function buildTiles() {
   const host = $('tiles'); host.innerHTML = '';
   activeMetrics().forEach(m => {
     const el = document.createElement('div'); el.className = 'tile'; el.id = 'tile-' + m.id; el.title = m.tip;
-    el.innerHTML = `<div class="t-top"><span>${m.lbl}</span><span class="tag ${m.src === 'QNX' ? 'tag-qnx' : 'tag-sim'}">${m.src}</span></div>
+    el.innerHTML = `<div class="t-top"><span>${m.lbl}</span><span id="tg-${m.id}" class="tag ${m.src === 'QNX' ? 'tag-qnx' : 'tag-sim'}">${m.src}</span></div>
       <div class="t-val"><span id="tv-${m.id}">—</span><i>${m.unit}</i></div><canvas id="ts-${m.id}"></canvas><div class="t-rng">${m.rng}</div>`;
     host.appendChild(el);
   });
@@ -629,7 +658,24 @@ function buildTiles() {
   $('tiles-title').textContent = role === 'pilot' ? 'Pilot health & performance parameters' : 'Astronaut health & environment parameters';
   $('tiles-sub').textContent = `${n} parameters monitored · hover a tile for clinical relevance`;
 }
+const METRIC_PK = { hr: 'hr', hrv: 'hrv', spo2: 'spo2', rr: 'rr', bp: 'sys', core: 'core', eda: 'eda', hydr: 'hydr', gz: 'gz',
+  cab: 'cabAlt', pvt: 'pvt', sdr: 'sdr', co2: 'co2', ppo2: 'ppo2', rad: 'rad', debt: 'debt', circ: 'circ' };
+function setTag(el, live) {
+  if (!el) return;
+  el.textContent = live ? 'LIVE' : 'SIM'; el.className = 'tag ' + (live ? 'tag-live' : 'tag-sim');
+}
+function updateLiveTags() {
+  activeMetrics().forEach(m => { if (m.src === 'SIM') setTag($('tg-' + m.id), isLive(METRIC_PK[m.id])); });
+  [['tgw-ecg', 'hr'], ['tgw-ppg', 'spo2'], ['tgw-resp', 'rr'], ['tgw-eda', 'eda']].forEach(([id, pk]) => setTag($(id), isLive(pk)));
+  const n = liveCount(), vc = $('chip-vit');
+  vc.className = 'chip ' + (n ? 'link-live' : '');
+  vc.innerHTML = n ? `VITALS <b>${n} LIVE</b>` : 'VITALS <b>SIM</b>';
+  if (n && !vitalsWasLive) logEvent(`Vitals stream connected — ${n} signals now LIVE`, 0);
+  if (!n && vitalsWasLive) logEvent('Vitals stream lost — falling back to simulation', 1);
+  vitalsWasLive = n > 0;
+}
 function updateTiles() {
+  updateLiveTags();
   activeMetrics().forEach(m => {
     const s = mStatus(m);
     const el = $('tile-' + m.id); if (!el) return;
@@ -699,7 +745,10 @@ function updateReadiness() {
   if (lvl === 0 || activeTab === 'sleep') { b.className = ''; b.style.display = 'none'; }
   else {
     b.removeAttribute('style'); b.className = lvl === 2 ? 'crit' : 'warn';
-    $('banner-txt').textContent = (lvl === 2 ? 'CREW ALERT · ' : 'CAUTION · ') + ((Q.state === 'CALIBRATING' || Q.state === 'OK') ? '' : Q.state.replace('_', ' ')) + (risks[0] ? ` · ${risks[0].m.lbl} ${mFmt(risks[0].m)} ${risks[0].m.unit}` : '');
+    const parts = [lvl === 2 ? 'CREW ALERT' : 'CAUTION'];
+    if (Q.state !== 'CALIBRATING' && Q.state !== 'OK') parts.push(Q.state.replace('_', ' '));
+    if (risks[0]) parts.push(`${risks[0].m.lbl} ${mFmt(risks[0].m)} ${risks[0].m.unit}`);
+    $('banner-txt').textContent = parts.join(' · ');
     $('banner-act').textContent = act;
   }
   return { lvl, r };
@@ -917,8 +966,7 @@ function twinFrame() {
   const drowsy = Q.state === 'ALERT_DROWSY', cd = Q.state === 'CAUTION_DROWSY';
   const sinceBlink = eegT - blinkStart, isB = sinceBlink >= 0 && sinceBlink < (Q.long_blink ? .6 : .22);
   let op = drowsy ? 1 : cd ? .65 : (Q.zD > .5 ? Math.min(.45, Q.zD * .25) : 0); if (isB) op = Math.max(op, .92);
-  const allowDrowsyImg = (role === 'pilot' && sex === 'male');
-  $('img-drowsy').style.opacity = allowDrowsyImg ? op.toFixed(2) : '0';
+  $('img-drowsy').style.opacity = op.toFixed(2);
   const rsp = Math.sin(TAU * respPh);
   $('actor').style.transform = `translateY(${(drowsy ? 10 : cd ? 5 : 0) + rsp * 2.5}px) scale(${1 + rsp * .008})`;
   if (active) {
