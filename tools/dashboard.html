@@ -264,6 +264,7 @@
       <button class="tab" data-tab="twin"><kbd>2</kbd>Digital Twin</button>
       <button class="tab" data-tab="sleep"><kbd>3</kbd>Sleep &amp; Circadian</button>
       <button class="tab" data-tab="qnx"><kbd>4</kbd>QNX Platform</button>
+      <a class="tab" href="/crew" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" title="Weekly / monthly crew performance and sleep targets">Crew Trends ↗</a>
     </nav>
     <div class="right">
       <div class="seg" id="role-seg"><button data-role="pilot" class="on">Pilot</button><button data-role="astro">Astronaut</button></div>
@@ -282,7 +283,7 @@
   <section id="tab-live" class="pane active">
     <div class="row-top">
       <div class="panel">
-        <div class="ptitle"><span>EEG · 4-channel scalp stream · Fp1 Fp2 Fz Pz · 250 Hz</span><span><span class="tag tag-qnx">QNX acq→dsp</span> <span class="tag tag-info" title="Raw samples stay inside the QNX pipeline; the UI receives DSP band powers (1 Hz) and the trace is rendered from them.">TRACE FROM BAND POWER</span></span></div>
+        <div class="ptitle"><span>EEG · 6-channel scalp stream · Fp1 Fp2 Fz Pz O1 O2 · 250 Hz</span><span><span class="tag tag-qnx">QNX acq→dsp</span> <span class="tag tag-info" title="Raw samples stay inside the QNX pipeline; the UI receives DSP band powers (1 Hz) and the trace is rendered from them.">TRACE FROM BAND POWER</span></span></div>
         <canvas id="cv-eeg"></canvas>
       </div>
       <div class="panel">
@@ -290,7 +291,7 @@
         <canvas id="cv-psd"></canvas>
         <div class="bands">
           <div class="band"><b id="bd-theta" style="color:#fbbf24">—</b><span>θ THETA</span></div>
-          <div class="band"><b id="bd-alpha" style="color:#4fe3ee">—</b><span>α ALPHA</span></div>
+          <div class="band"><b id="bd-alpha" style="color:#4fe3ee">—</b><span>α ALPHA · O1/O2</span></div>
           <div class="band"><b id="bd-beta" style="color:#5b9dff">—</b><span>β BETA</span></div>
           <div class="band"><b id="bd-gamma" style="color:#c084fc">—</b><span>γ GAMMA</span></div>
         </div>
@@ -617,7 +618,7 @@ const rangeStat = (v, w, c) => (c && ((c[0] != null && v < c[0]) || (c[1] != nul
 const ALL = ['pilot', 'astro'];
 const METRICS = [
   { id: 'D', lbl: 'Drowsiness D', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.D, st: () => Q.state === 'ALERT_DROWSY' ? 2 : Q.state === 'CAUTION_DROWSY' ? 1 : 0, rng: '(θ+α)/β · vs baseline', tip: 'EEG slow-wave ratio. Rising D = loss of vigilance / micro-sleep risk.' },
-  { id: 'L', lbl: 'Workload L', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.L, st: () => Q.state === 'CAUTION_OVERLOADED' ? 1 : 0, rng: 'θ(Fz)/α(Pz) · vs baseline', tip: 'Frontal theta over parietal alpha. High L = cognitive overload.' },
+  { id: 'L', lbl: 'Workload L', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.L, st: () => Q.state === 'CAUTION_OVERLOADED' ? 1 : 0, rng: 'θ(Fz)/α(O1,O2) · vs baseline', tip: 'Frontal theta over occipital (O1/O2) alpha. High L = cognitive overload.' },
   { id: 'E', lbl: 'Engagement E', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.E, st: () => 0, rng: 'β/(α+θ) · informational', tip: 'Task engagement / attention index.' },
   { id: 'blink', lbl: 'Blink rate', unit: '/min', dec: 1, src: 'QNX', roles: ALL, get: () => Q.blink, st: () => Q.long_blink ? 2 : (Q.blink < 9 ? 1 : 0), rng: 'normal 10–25 · long blink >500 ms', tip: 'Fp1/Fp2 blink detector. Long blinks and low rate indicate eye-closure fatigue.' },
   { id: 'conf', lbl: 'Signal confidence', unit: '%', dec: 0, src: 'QNX', roles: ALL, get: () => Q.conf * 100, st: () => Q.state === 'CALIBRATING' ? 0 : Q.poor ? 1 : rangeStat(Q.conf * 100, [50, null], [30, null]), rng: 'trust ≥ 60 %', tip: 'DSP signal-quality + baseline maturity score (0–1).' },
@@ -812,8 +813,8 @@ setInterval(() => { updateTiles(); updateText(); const rd = updateReadiness(); w
 /* =========================================================
    LIVE WAVEFORMS
    ========================================================= */
-const N_EEG = 1000, eeg = [0, 1, 2, 3].map(() => new Float32Array(N_EEG));
-const eegPh = [0, 1, 2, 3].map(c => [c * 1.1, c * 2.3, c * .7, c * 1.9]);
+const N_CH = 6, N_EEG = 1000, eeg = Array.from({ length: N_CH }, () => new Float32Array(N_EEG));
+const eegPh = Array.from({ length: N_CH }, (_, c) => c).map(c => [c * 1.1, c * 2.3, c * .7, c * 1.9]);
 let eegT = 0, eegAcc = 0, nextBlink = 1.5, blinkStart = -9, blinkLong = false, ptr = 0;
 const strip = { ecg: new Float32Array(360), ppg: new Float32Array(360), resp: new Float32Array(360), eda: new Float32Array(360) };
 let ecgPh = 0, respPh = 0, stripAcc = 0, edaWalk = 0;
@@ -823,11 +824,11 @@ const ppgShape = p => gauss(p, .28, .09, 1) + gauss(p, .55, .07, .35);
 
 function eegSample(ch, tt) {
   const sq = v => Math.min(14, Math.sqrt(Math.max(1, v))), a = sq(Q.alpha), b = sq(Q.beta), g = sq(Q.gamma), th = sq(Q.theta);
-  const ph = eegPh[ch], occ = ch === 3 ? 1.35 : ch === 2 ? .9 : .75;
+  const ph = eegPh[ch], occ = ch >= 4 ? 1.5 : ch === 3 ? .95 : ch === 2 ? .7 : .55; /* posterior dominant rhythm: strongest over O1/O2 */
   let v = a * 1.55 * occ * Math.sin(TAU * 10.2 * tt + ph[0]) + b * .9 * Math.sin(TAU * 19 * tt + ph[1]) * (1 + .4 * Math.sin(TAU * .7 * tt + ch))
         + g * .5 * Math.sin(TAU * 36 * tt + ph[2]) + th * (ch === 2 ? 1.5 : 1.0) * Math.sin(TAU * 5.8 * tt + ph[3]) + (Math.random() - .5) * 4;
   const dur = blinkLong ? .6 : .25, bt = tt - blinkStart;
-  if (bt >= 0 && bt < dur) { const e = Math.sin(Math.PI * bt / dur); v += e * (ch < 2 ? 52 : ch === 2 ? 14 : 3); }
+  if (bt >= 0 && bt < dur) { const e = Math.sin(Math.PI * bt / dur); v += e * (ch < 2 ? 52 : ch === 2 ? 14 : ch === 3 ? 3 : 1); }
   return v;
 }
 function stepWaves(dt) {
@@ -835,7 +836,7 @@ function stepWaves(dt) {
   for (let i = 0; i < n; i++) {
     eegT += 1 / 250;
     if (eegT >= nextBlink) { blinkStart = eegT; blinkLong = !!Q.long_blink; nextBlink = eegT + (60 / Math.max(4, Q.blink || 15)) * (.7 + Math.random() * .6); }
-    for (let c = 0; c < 4; c++) eeg[c][ptr] = eegSample(c, eegT);
+    for (let c = 0; c < N_CH; c++) eeg[c][ptr] = eegSample(c, eegT);
     ptr = (ptr + 1) % N_EEG;
   }
   stripAcc += dt * 120; const m = Math.min(20, Math.floor(stripAcc)); stripAcc -= m;
@@ -853,18 +854,18 @@ function stepWaves(dt) {
 function drawEEG() {
   const f = fit($('cv-eeg')); if (!f) return; const { x, w, h } = f;
   x.clearRect(0, 0, w, h);
-  const labels = ['Fp1', 'Fp2', 'Fz', 'Pz'], cols = ['#4fe3ee', '#34d399', '#fbbf24', '#c084fc'], lane = h / 4, left = 46;
+  const labels = ['Fp1', 'Fp2', 'Fz', 'Pz', 'O1', 'O2'], cols = ['#4fe3ee', '#34d399', '#fbbf24', '#c084fc', '#f472b6', '#fb923c'], lane = h / N_CH, left = 46;
   x.strokeStyle = 'rgba(120,170,220,0.09)'; x.lineWidth = 1; x.beginPath();
   for (let s = 0; s <= 4; s++) { const px = left + (w - left - 6) * s / 4; x.moveTo(px, 0); x.lineTo(px, h); }
-  for (let r = 1; r < 4; r++) { x.moveTo(left, r * lane); x.lineTo(w, r * lane); } x.stroke();
+  for (let r = 1; r < N_CH; r++) { x.moveTo(left, r * lane); x.lineTo(w, r * lane); } x.stroke();
   x.font = '700 11px ui-monospace, Consolas, monospace';
-  for (let c = 0; c < 4; c++) {
+  for (let c = 0; c < N_CH; c++) {
     const y0 = lane * (c + .5); x.fillStyle = cols[c]; x.fillText(labels[c], 8, y0 + 4);
     x.strokeStyle = cols[c]; x.lineWidth = 1.25; x.beginPath();
     const step = 2; let first = true;
     for (let i = 0; i < N_EEG; i += step) {
       const v = eeg[c][(ptr + i) % N_EEG]; const px = left + (i / (N_EEG - 1)) * (w - left - 6);
-      const py = clamp(y0 - v * .55, y0 - lane * .48, y0 + lane * .48);
+      const py = clamp(y0 - v * .42, y0 - lane * .48, y0 + lane * .48);
       if (first) { x.moveTo(px, py); first = false; } else x.lineTo(px, py);
     }
     x.stroke();
@@ -930,8 +931,8 @@ function drawHolo(canvasId, o) {
   }
   if (layers.eeg) {
     x.save(); x.translate(cx, brainY); x.scale(sc, sc);
-    const nodes = [['Fp1', -19, 11, '#4fe3ee'], ['Fp2', 19, 11, '#34d399'], ['Fz', 0, -3, '#fbbf24'], ['Pz', 0, -21, '#c084fc']];
-    x.strokeStyle = 'rgba(79,227,238,.32)'; x.lineWidth = .9; x.beginPath(); x.moveTo(-19, 11); x.lineTo(0, -3); x.lineTo(19, 11); x.moveTo(0, -3); x.lineTo(0, -21); x.stroke();
+    const nodes = [['Fp1', -19, 11, '#4fe3ee'], ['Fp2', 19, 11, '#34d399'], ['Fz', 0, -3, '#fbbf24'], ['Pz', 0, -21, '#c084fc'], ['O1', -11, -32, '#f472b6'], ['O2', 11, -32, '#fb923c']];
+    x.strokeStyle = 'rgba(79,227,238,.32)'; x.lineWidth = .9; x.beginPath(); x.moveTo(-19, 11); x.lineTo(0, -3); x.lineTo(19, 11); x.moveTo(0, -3); x.lineTo(0, -21); x.moveTo(0, -21); x.lineTo(-11, -32); x.moveTo(0, -21); x.lineTo(11, -32); x.stroke();
     nodes.forEach(([l, nx, ny, c], i) => {
       const r = 3.2 + 1.2 * Math.sin(t * 4.5 + i * 1.4);
       x.strokeStyle = c; x.lineWidth = 1.1; x.beginPath(); x.arc(nx, ny, r + 2.5, 0, TAU); x.stroke();
@@ -1000,9 +1001,9 @@ function frame(now) {
 function setTab(t) {
   activeTab = t;
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
 }
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll('.tab[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.addEventListener('keydown', e => { const k = { 1: 'live', 2: 'twin', 3: 'sleep', 4: 'qnx' }[e.key]; if (k && !e.target.matches('input,textarea')) setTab(k); });
 document.querySelectorAll('#role-seg button').forEach(b => b.onclick = () => {
   role = b.dataset.role; document.querySelectorAll('#role-seg button').forEach(x => x.classList.toggle('on', x === b));

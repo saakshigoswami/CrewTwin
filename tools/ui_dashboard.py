@@ -19,6 +19,7 @@ _SUB_LOCK = threading.Lock()
 _LAST_STATE: str | None = None
 _TOOLS_DIR = Path(__file__).resolve().parent
 _HTML_PATH = _TOOLS_DIR / "dashboard.html"
+_TRENDS_PATH = _TOOLS_DIR / "crew_trends.html"
 _THREE_PATH = _TOOLS_DIR / "three.min.js"
 _CAPTAIN_PATH = _TOOLS_DIR / "captain3d.js"
 _FLIGHT_IMG = _TOOLS_DIR / "pilot_flight.jpg"
@@ -85,6 +86,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/" or self.path == "/index.html":
             body = _HTML_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if self.path.split("?")[0] in ("/crew", "/crew.html") and _TRENDS_PATH.is_file():
+            body = _TRENDS_PATH.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
