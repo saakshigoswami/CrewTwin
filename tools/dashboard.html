@@ -269,6 +269,7 @@
     <div class="right">
       <div class="seg" id="role-seg"><button data-role="pilot" class="on">Pilot</button><button data-role="astro">Astronaut</button></div>
       <div class="seg" id="sex-seg"><button data-sex="male" class="on">Male</button><button data-sex="female">Female</button></div>
+      <button class="chip" id="btn-src" style="cursor:pointer;color:#4fe3ee;border-color:rgba(79,227,238,.5);background:rgba(79,227,238,.08)" title="Load your own EEG recording or connect an amplifier">⇪ DATA SOURCE</button>
       <span class="chip" id="chip-clock">T+ <b>00:00:00</b></span>
       <span class="chip" id="chip-link">LINK</span>
       <span class="chip" id="chip-vit">VITALS <b>SIM</b></span>
@@ -1074,6 +1075,99 @@ setInterval(stepSleep, 250);
 buildTiles();
 logEvent('CrewTwin HUD online — waiting for QNX telemetry (demo data after 4 s)', 0);
 requestAnimationFrame(frame);
+</script>
+
+<style>
+  #src-modal { position:fixed; inset:0; z-index:100; display:none; align-items:center; justify-content:center; background:rgba(3,7,12,.72); backdrop-filter:blur(6px); }
+  #src-modal.open { display:flex; }
+  #src-box { width:min(680px,94vw); max-height:92vh; overflow:auto; background:#0c1521; border:1px solid rgba(79,227,238,.4); border-radius:16px; padding:20px 22px; box-shadow:0 30px 90px rgba(0,0,0,.6); color:#e6eef7; font:13px/1.5 system-ui,sans-serif; }
+  #src-box h2 { margin:0 0 4px; font-size:18px; } #src-box .sub { color:#8aa0b6; margin:0 0 14px; }
+  #src-tabs { display:flex; gap:6px; margin-bottom:14px; }
+  #src-tabs button { flex:1; background:transparent; color:#8aa0b6; border:1px solid rgba(120,170,220,.2); border-radius:9px; padding:8px; font:700 12px ui-monospace,Consolas,monospace; cursor:pointer; }
+  #src-tabs button.on { color:#4fe3ee; border-color:rgba(79,227,238,.6); background:rgba(79,227,238,.1); }
+  .src-pane { display:none; } .src-pane.on { display:block; }
+  #src-box label { display:block; font:700 10.5px ui-monospace,Consolas,monospace; letter-spacing:.06em; color:#8aa0b6; margin:11px 0 4px; text-transform:uppercase; }
+  #src-box input[type=text], #src-box input[type=number] { width:100%; background:#060b13; color:#e6eef7; border:1px solid rgba(120,170,220,.25); border-radius:8px; padding:8px 10px; font:13px ui-monospace,Consolas,monospace; }
+  #src-box input[type=file] { width:100%; color:#b7c7d8; }
+  .src-row { display:grid; grid-template-columns:2fr 1fr; gap:10px; }
+  .src-btn { background:linear-gradient(135deg,#4fe3ee,#5b9dff); color:#04121c; border:0; border-radius:9px; padding:10px 16px; font-weight:800; cursor:pointer; margin-top:14px; }
+  .src-btn.ghost { background:transparent; color:#e6eef7; border:1px solid rgba(120,170,220,.3); margin-left:8px; }
+  #src-msg { margin-top:12px; padding:9px 11px; border-radius:9px; background:rgba(255,255,255,.04); border:1px solid rgba(120,170,220,.18); display:none; }
+  #src-msg.err { display:block; color:#f87171; border-color:rgba(248,113,113,.45); } #src-msg.ok { display:block; color:#34d399; border-color:rgba(52,211,153,.45); } #src-msg.info { display:block; color:#b7c7d8; }
+  #src-box pre { background:#060b13; border:1px solid rgba(120,170,220,.2); border-radius:9px; padding:10px; overflow:auto; font:12px ui-monospace,Consolas,monospace; color:#b7c7d8; }
+  #src-box small, #src-box .hint { color:#8aa0b6; font-size:12px; }
+  #src-close { float:right; background:transparent; border:0; color:#8aa0b6; font-size:22px; cursor:pointer; }
+</style>
+<div id="src-modal" role="dialog" aria-modal="true" aria-label="Data source">
+  <div id="src-box">
+    <button id="src-close" aria-label="Close">×</button>
+    <h2>Data source</h2>
+    <p class="sub">Feed the QNX pipeline your own EEG, or connect an amplifier.</p>
+    <div id="src-tabs"><button class="on" data-p="file">LOAD A RECORDING</button><button data-p="amp">PLUG IN AN AMPLIFIER</button></div>
+
+    <div class="src-pane on" id="pane-file">
+      <label>EEG file (.csv or .edf)</label>
+      <input type="file" id="src-file" accept=".csv,.edf">
+      <div id="src-montage-wrap" style="display:none">
+        <label>Channel mapping (EDF) — order: Fp1, Fp2, Fz, Pz, O1, O2</label>
+        <input type="text" id="src-montage" value="Fp1,Fp2,Fz,Pz,O1,O2">
+        <span class="hint">Use A+B to average two channels when a site wasn't recorded, e.g. <code>FP1,FP2,F3+F4,P3+P4,O1,O2</code> (approximates Fz and Pz).</span>
+      </div>
+      <div class="src-row">
+        <div><label>QNX target host</label><input type="text" id="src-host" value="127.0.0.1"></div>
+        <div><label>UDP port</label><input type="number" id="src-port" value="5005"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font:13px system-ui"><input type="checkbox" id="src-loop"> Loop the recording</label>
+      <button class="src-btn" id="src-start">Stream to QNX</button><button class="src-btn ghost" id="src-stop">Stop</button>
+      <p class="hint" style="margin-top:12px">CSV format: <code>timestamp_s,Fp1,Fp2,Fz,Pz,O1,O2</code> in µV at any steady rate (250 Hz recommended). The recording is replayed in real time, so a 10-minute file takes 10 minutes; the first 60 s calibrate the personal baseline. Files stay on this computer.</p>
+    </div>
+
+    <div class="src-pane" id="pane-amp">
+      <p>Any amplifier or acquisition program can drive CrewTwin by sending UDP packets to the QNX target (default <code>127.0.0.1:5005</code> through the VM's port forward):</p>
+      <pre>header (17 bytes, little-endian): uint32 sequence | uint64 timestamp_us |
+  uint8 channel_count (6) | uint16 sample_rate_hz | uint16 samples_per_packet
+payload: float32 µV, interleaved by sample:
+  Fp1 Fp2 Fz Pz O1 O2  (x samples_per_packet, typically 25)</pre>
+      <p>Python helper (ships in this repo):</p>
+      <pre>from bridge.packet import encode_packet
+sock.sendto(encode_packet(sequence=n, timestamp_us=t_us,
+            samples=rows, sample_rate_hz=250), ("127.0.0.1", 5005))</pre>
+      <p>Vitals use a separate JSON channel on UDP 5007 (<code>docs/VITALS_FORMAT.md</code>). A built-in driver for a specific amplifier SDK is not included yet: the repo's <code>AmplifierSource</code> is a placeholder for it.</p>
+      <p><b>QNX telemetry link:</b> <span id="src-link">checking…</span></p>
+    </div>
+    <div id="src-msg"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, poll = null;
+  function msg(t, c) { var m = $('src-msg'); m.className = c; m.textContent = t; }
+  function open() { $('src-modal').classList.add('open'); refresh(); $('src-link').textContent = ($('chip-link').textContent || '').trim() || 'unknown'; }
+  function close() { $('src-modal').classList.remove('open'); }
+  $('btn-src').onclick = open; $('src-close').onclick = close;
+  $('src-modal').addEventListener('click', function (e) { if (e.target === $('src-modal')) close(); });
+  document.querySelectorAll('#src-tabs button').forEach(function (b) { b.onclick = function () {
+    document.querySelectorAll('#src-tabs button').forEach(function (o) { o.classList.toggle('on', o === b); });
+    $('pane-file').classList.toggle('on', b.dataset.p === 'file'); $('pane-amp').classList.toggle('on', b.dataset.p === 'amp'); }; });
+  $('src-file').onchange = function () { var f = this.files[0]; $('src-montage-wrap').style.display = f && /\.edf$/i.test(f.name) ? 'block' : 'none'; };
+  function refresh() {
+    fetch('/api/source').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+      if (s.state === 'streaming') { msg('Streaming "' + s.name + '" to ' + s.host + ':' + s.port + ' — ' + s.sent_s + ' / ' + s.total_s + ' s' + (s.loop ? ' (looping)' : ''), 'ok'); if (!poll) poll = setInterval(refresh, 1500); }
+      else { if (poll) { clearInterval(poll); poll = null; }
+        if (s.state === 'finished') msg('Finished streaming "' + s.name + '".', 'info'); else if (s.state === 'error') msg('Stream error: ' + s.message, 'err'); }
+    }).catch(function () { msg('Loading files needs the local HUD server (python tools/ui_dashboard.py) with the QNX VM running. This hosted page is a demo.', 'info'); });
+  }
+  $('src-start').onclick = function () {
+    var f = $('src-file').files[0]; if (!f) { msg('Choose a .csv or .edf file first.', 'err'); return; }
+    var edf = /\.edf$/i.test(f.name);
+    var q = new URLSearchParams({ kind: edf ? 'edf' : 'csv', host: $('src-host').value.trim(), port: $('src-port').value, loop: $('src-loop').checked ? '1' : '0', name: f.name, montage: $('src-montage').value.trim() });
+    msg(edf ? 'Uploading and converting EDF…' : 'Uploading…', 'info');
+    fetch('/api/load?' + q.toString(), { method: 'POST', body: f }).then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+      .then(function (a) { if (!a[0]) { msg(a[1].error || 'Could not load file', 'err'); return; } msg('Streaming ' + a[1].seconds + ' s of EEG (' + a[1].rate_hz + ' Hz) to QNX…', 'ok'); refresh(); })
+      .catch(function () { msg('Loading files needs the local HUD server (python tools/ui_dashboard.py).', 'err'); });
+  };
+  $('src-stop').onclick = function () { fetch('/api/stop', { method: 'POST' }).then(function () { msg('Stopped.', 'info'); refresh(); }).catch(function () {}); };
+})();
 </script>
 </body>
 </html>

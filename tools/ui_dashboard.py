@@ -13,6 +13,14 @@ import threading
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bridge.vitals import decode_vitals  # noqa: E402  (repo root added above)
+from bridge.ingest import (  # noqa: E402
+    DEFAULT_MONTAGE, MAX_UPLOAD_BYTES, StreamSession, edf_to_csv_montage, validate_csv,
+)
+import tempfile  # noqa: E402
+from urllib.parse import parse_qs, urlparse  # noqa: E402
+
+_STREAM = StreamSession()
+_UPLOAD_DIR = Path(tempfile.mkdtemp(prefix="crewtwin_upload_"))
 
 _SUBSCRIBERS: list[queue.Queue[str]] = []
 _SUB_LOCK = threading.Lock()
@@ -83,7 +91,67 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         return
 
+    # ---- data source API (load your own recording / stream to QNX) ----
+    def _json(self, code: int, obj: dict) -> None:
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _same_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        host = urlparse(origin).hostname
+        return host in ("127.0.0.1", "localhost", "::1")
+
+    def do_POST(self) -> None:
+        url = urlparse(self.path)
+        if url.path not in ("/api/load", "/api/stop"):
+            self._json(404, {"error": "not found"})
+            return
+        if not self._same_origin():
+            self._json(403, {"error": "cross-origin request refused"})
+            return
+        if url.path == "/api/stop":
+            _STREAM.stop()
+            self._json(200, _STREAM.status())
+            return
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_UPLOAD_BYTES:
+            self._json(400, {"error": f"file must be between 1 byte and {MAX_UPLOAD_BYTES // 1048576} MB"})
+            return
+        data = self.rfile.read(n)
+        ext = ".edf" if q.get("kind") == "edf" else ".csv"
+        raw = _UPLOAD_DIR / ("upload" + ext)
+        raw.write_bytes(data)
+        try:
+            csv_path = _UPLOAD_DIR / "session.csv"
+            if ext == ".edf":
+                edf_to_csv_montage(raw, q.get("montage") or DEFAULT_MONTAGE, csv_path)
+            else:
+                csv_path = raw
+            facts = validate_csv(csv_path)
+            host = q.get("host") or "127.0.0.1"
+            port = int(q.get("port") or 5005)
+            if not 1 <= port <= 65535:
+                raise ValueError("port out of range")
+            _STREAM.start(csv_path, host, port, q.get("loop") == "1", q.get("name", "recording")[:60], facts)
+            self._json(200, dict(_STREAM.status(), **facts))
+        except (ValueError, OSError, KeyError, IndexError) as exc:
+            self._json(400, {"error": str(exc)})
+        finally:
+            if ext == ".edf":
+                raw.unlink(missing_ok=True)  # raw EDF headers can contain personal data
+
     def do_GET(self) -> None:
+        if self.path.split("?")[0] == "/api/source":
+            self._json(200, _STREAM.status())
+            return
         if self.path == "/" or self.path == "/index.html":
             body = _HTML_PATH.read_bytes()
             self.send_response(200)

@@ -45,3 +45,13 @@ Replay that CSV back over UDP:
 ```bash
 py -m bridge.bridge --source replay --csv data/session.csv --host 127.0.0.1 --port 5005
 ```
+
+## Load your own EEG or connect an amplifier
+
+In the HUD (`py tools/ui_dashboard.py`, then open http://127.0.0.1:8080) click **⇪ DATA SOURCE**:
+
+- **Load a recording**: choose a `.csv` (`timestamp_s,Fp1,Fp2,Fz,Pz,O1,O2`, µV) or an `.edf`. For an EDF
+  with a different montage, map channels with a spec such as `FP1,FP2,F3+F4,P3+P4,O1,O2`
+  (`A+B` averages two channels, e.g. Fz ≈ mean(F3, F4)). The file is replayed in real time into the QNX target.
+- **Plug in an amplifier**: send UDP packets in the CrewTwin format (see `docs/PACKET_FORMAT.md`) to the target's port 5005.
+  `AmplifierSource` in `bridge/eeg_source.py` is a placeholder for a vendor-specific driver.
