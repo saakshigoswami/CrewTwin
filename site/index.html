@@ -30,10 +30,17 @@
   /* hero */
   .hero { padding:84px 0 40px; display:grid; grid-template-columns:1.08fr .92fr; gap:42px; align-items:center; }
   @media (max-width:960px) { .hero { grid-template-columns:1fr; padding-top:52px; } }
+  .tag-big { font-size:clamp(28px,3.7vw,52px); white-space:nowrap; font-weight:800; letter-spacing:-.02em; line-height:1.05; margin:0 0 6px; }
+  .tag-big .q { color:#fff; text-shadow:0 0 26px rgba(79,227,238,.55); }
+  .tag-big .sky, .tag-big .space { background-size:200% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:shimmer 6s linear infinite; padding:0 .04em; }
+  .tag-big .sky { background-image:linear-gradient(90deg,#38bdf8,#4fe3ee,#93c5fd,#38bdf8); filter:drop-shadow(0 0 14px rgba(56,189,248,.55)); }
+  .tag-big .space { background-image:linear-gradient(90deg,#a78bfa,#f472b6,#c4b5fd,#a78bfa); filter:drop-shadow(0 0 14px rgba(167,139,250,.6)); }
+  @keyframes shimmer { to { background-position:200% center; } }
+  .tag-big + .eyebrow { margin-top:6px; }
   .eyebrow { display:inline-flex; gap:8px; align-items:center; font:700 12px var(--mono); letter-spacing:.1em; color:var(--cyan); border:1px solid rgba(79,227,238,.35); background:rgba(79,227,238,.07); padding:6px 12px; border-radius:999px; }
   .eyebrow i { width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 10px var(--ok); animation:pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity:.35; } }
-  h1 { font-size:clamp(38px,5.6vw,66px); line-height:1.05; margin:20px 0 18px; letter-spacing:-.025em; font-weight:800; }
+  h1 { font-size:clamp(32px,4.4vw,52px); line-height:1.08; margin:16px 0 18px; letter-spacing:-.025em; font-weight:800; }
   h1 em { font-style:normal; background:linear-gradient(120deg,var(--cyan),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .lead { font-size:19px; color:#b7c7d8; max-width:600px; margin:0 0 28px; }
   .cta { display:flex; flex-wrap:wrap; gap:12px; }
@@ -101,7 +108,8 @@
 
 <header class="wrap hero" id="top">
   <div>
-    <span class="eyebrow"><i></i>QNX IN SKY AND SPACE</span>
+    <div class="tag-big" aria-label="QNX in Sky and Space"><span class="q">QNX</span> in <span class="sky">Sky</span> and <span class="space">Space</span></div>
+    <span class="eyebrow"><i></i>BUILT ON QNX 8.0 RTOS</span>
     <h1>Know when your crew is <em>fading</em>, before they do.</h1>
     <p class="lead">CrewTwin reads pilot and astronaut EEG and vitals in real time, drives a live digital twin of the crew member, flags drowsiness and overload, and keeps running even if a process crashes. On board. No ground link.</p>
     <div class="cta">
