@@ -3,780 +3,982 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>CREWTWIN // Aerospace Human Digital Twin Platform</title>
+<title>CREWTWIN // Real-Time Crew Physiology & Digital Twin — QNX 8.0</title>
 <style>
   :root {
-    --bg: #0b131c;
-    --panel: rgba(16, 27, 40, 0.86);
-    --panel-border: rgba(86, 145, 194, 0.28);
-    --cyan: #5ce1e6;
-    --blue: #60a5fa;
-    --text: #e2ecf5;
-    --muted: #7f97ad;
+    --bg: #060b13;
+    --panel: rgba(12, 21, 33, 0.82);
+    --panel-2: rgba(18, 31, 47, 0.7);
+    --line: rgba(120, 170, 220, 0.16);
+    --line-hi: rgba(79, 227, 238, 0.45);
+    --cyan: #4fe3ee;
+    --blue: #5b9dff;
+    --violet: #a78bfa;
+    --text: #e6eef7;
+    --muted: #7d93a9;
     --ok: #34d399;
     --warn: #fbbf24;
-    --alert: #f87171;
+    --crit: #f87171;
+    --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
   * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
   body {
-    margin: 0;
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at 50% 35%, #162436 0%, #0a1119 75%);
-    color: var(--text);
-    overflow-x: hidden;
+    font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+    color: var(--text); font-size: 13px;
+    background:
+      radial-gradient(1100px 600px at 12% -10%, rgba(79,227,238,0.08), transparent 60%),
+      radial-gradient(900px 600px at 95% 0%, rgba(167,139,250,0.08), transparent 60%),
+      linear-gradient(rgba(120,170,220,0.035) 1px, transparent 1px) 0 0 / 100% 36px,
+      linear-gradient(90deg, rgba(120,170,220,0.035) 1px, transparent 1px) 0 0 / 36px 100%,
+      var(--bg);
+    min-height: 100vh;
   }
-  .hud-shell {
-    max-width: 1440px; margin: 0 auto; padding: 10px 16px 14px;
-    min-height: 100vh; display: flex; flex-direction: column; gap: 10px;
-  }
+  .shell { max-width: 1560px; margin: 0 auto; padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
 
-  /* Top Aerospace Header Bar */
-  .top-bar {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-    padding: 8px 14px; background: var(--panel); border: 1px solid var(--panel-border);
-    border-radius: 4px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+  /* ---------- Header ---------- */
+  .top {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center;
+    padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    backdrop-filter: blur(8px);
   }
-  .top-left { font-weight: 700; color: #f1f5f9; }
-  .top-left span { color: var(--cyan); }
-  .top-tabs { display: flex; gap: 6px; }
-  .tab-btn {
-    background: rgba(15, 23, 42, 0.8); color: var(--muted); border: 1px solid var(--panel-border);
-    padding: 5px 14px; border-radius: 3px; cursor: pointer; font-size: 11px;
-    font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase;
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(79,227,238,0.25), rgba(167,139,250,0.25));
+    border: 1px solid var(--line-hi); box-shadow: 0 0 18px rgba(79,227,238,0.25);
   }
-  .tab-btn.active {
-    background: rgba(92, 225, 230, 0.16); color: var(--cyan); border-color: var(--cyan);
+  .brand h1 { margin: 0; font-size: 15px; letter-spacing: 2.2px; font-weight: 800; }
+  .brand h1 span { color: var(--cyan); }
+  .brand small { display: block; font-size: 10px; letter-spacing: 1.4px; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
+  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .tab {
+    background: transparent; color: var(--muted); border: 1px solid transparent; padding: 8px 15px;
+    border-radius: 8px; cursor: pointer; font: 700 11px/1 inherit; letter-spacing: 1.1px; text-transform: uppercase;
+    display: flex; gap: 8px; align-items: center; transition: all .15s;
   }
-  .top-right { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
-  .sys-badge { font-weight: 700; padding: 3px 10px; border-radius: 3px; border: 1px solid var(--panel-border); }
-  .st-OK { color: var(--ok); border-color: var(--ok); background: rgba(52,211,153,0.12); }
-  .st-CALIBRATING { color: var(--cyan); border-color: var(--cyan); background: rgba(92,225,230,0.12); }
-  .st-CAUTION_DROWSY, .st-CAUTION_OVERLOADED { color: var(--warn); border-color: var(--warn); background: rgba(251,191,36,0.14); }
-  .st-ALERT_DROWSY { color: var(--alert); border-color: var(--alert); background: rgba(248,113,113,0.18); }
-  .st-SIGNAL_POOR { color: #c084fc; border-color: #c084fc; background: rgba(192,132,252,0.14); }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active { color: var(--cyan); background: rgba(79,227,238,0.10); border-color: var(--line-hi); box-shadow: inset 0 0 14px rgba(79,227,238,0.08); }
+  .tab kbd { font: 700 9px var(--mono); padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.07); color: var(--muted); }
+  .right { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    background: transparent; color: var(--muted); border: 0; padding: 7px 12px; cursor: pointer;
+    font: 700 10.5px/1 inherit; letter-spacing: 1px; text-transform: uppercase;
+  }
+  .seg button.on { background: rgba(91,157,255,0.2); color: #cfe2ff; }
+  .chip {
+    font: 700 10.5px/1 var(--mono); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+    color: var(--muted); background: rgba(255,255,255,0.025); white-space: nowrap;
+  }
+  .chip b { color: var(--text); font-weight: 700; }
+  .link-live { color: var(--ok); border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.08); }
+  .link-demo { color: var(--warn); border-color: rgba(251,191,36,0.45); background: rgba(251,191,36,0.08); }
+  .pill { font: 800 11px/1 inherit; letter-spacing: 1.1px; padding: 8px 13px; border-radius: 8px; border: 1px solid; text-transform: uppercase; }
+  .st-OK { color: var(--ok); border-color: var(--ok); background: rgba(52,211,153,0.10); }
+  .st-CALIBRATING { color: var(--cyan); border-color: var(--cyan); background: rgba(79,227,238,0.10); }
+  .st-CAUTION_DROWSY, .st-CAUTION_OVERLOADED { color: var(--warn); border-color: var(--warn); background: rgba(251,191,36,0.12); }
+  .st-ALERT_DROWSY { color: var(--crit); border-color: var(--crit); background: rgba(248,113,113,0.16); animation: pulse 1.1s infinite; }
+  .st-SIGNAL_POOR { color: var(--violet); border-color: var(--violet); background: rgba(167,139,250,0.12); }
+  @keyframes pulse { 50% { box-shadow: 0 0 18px rgba(248,113,113,0.55); } }
 
-  #restart-banner {
-    display: none; background: rgba(248, 113, 113, 0.22); border: 1px solid var(--alert);
-    color: #fecaca; padding: 8px 14px; border-radius: 4px; font-size: 12px; font-weight: 700;
-    letter-spacing: 0.8px; text-transform: uppercase;
+  #banner {
+    display: none; padding: 10px 16px; border-radius: 10px; font-weight: 800; letter-spacing: 1px;
+    text-transform: uppercase; font-size: 12px; align-items: center; gap: 12px; border: 1px solid;
   }
+  #banner.warn { display: flex; color: #fde68a; border-color: rgba(251,191,36,0.5); background: rgba(251,191,36,0.10); }
+  #banner.crit { display: flex; color: #fecaca; border-color: rgba(248,113,113,0.6); background: rgba(248,113,113,0.14); animation: pulse 1.1s infinite; }
+  #banner .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  #banner .act { margin-left: auto; font-weight: 600; letter-spacing: .3px; text-transform: none; opacity: .9; }
 
-  .tab-pane { display: none; flex: 1; flex-direction: column; gap: 10px; }
-  .tab-pane.active { display: flex; }
+  .pane { display: none; flex-direction: column; gap: 12px; }
+  .pane.active { display: flex; }
 
-  /* 3-Column Aerospace Grid */
-  .hud-grid {
-    display: grid; grid-template-columns: 340px 1fr 340px; gap: 12px; align-items: stretch;
-  }
-  @media (max-width: 1120px) { .hud-grid { grid-template-columns: 1fr; } }
+  /* ---------- Panels ---------- */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; position: relative; backdrop-filter: blur(6px); }
+  .ptitle { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;
+    font: 800 10.5px/1 inherit; letter-spacing: 1.4px; text-transform: uppercase; color: #b9cadb; }
+  .tag { font: 700 9px/1 var(--mono); letter-spacing: .6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
+  .tag-qnx { color: var(--ok); background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.35); }
+  .tag-sim { color: var(--warn); background: rgba(251,191,36,0.10); border: 1px solid rgba(251,191,36,0.3); }
+  .tag-info { color: var(--blue); background: rgba(91,157,255,0.10); border: 1px solid rgba(91,157,255,0.3); }
+  canvas { display: block; width: 100%; }
 
-  .col { display: flex; flex-direction: column; gap: 10px; }
-  .sec-hdr {
-    font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
-    color: var(--cyan); border-bottom: 1px solid var(--panel-border); padding-bottom: 5px;
-    margin-bottom: 2px; display: flex; justify-content: space-between;
-  }
-  .panel {
-    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 4px;
-    padding: 10px 12px; position: relative;
-  }
-  .panel-title {
-    font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
-    color: #cbd5e1; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
-  }
-  .tag { font-size: 9px; padding: 1px 6px; border-radius: 2px; letter-spacing: 0.7px; }
-  .tag-qnx { background: rgba(52,211,153,0.16); color: var(--ok); border: 1px solid rgba(52,211,153,0.4); }
-  .tag-sim { background: rgba(251,191,36,0.14); color: var(--warn); border: 1px solid rgba(251,191,36,0.35); }
+  /* ---------- Live tab ---------- */
+  .row-top { display: grid; grid-template-columns: 1fr 400px; gap: 12px; }
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1100px) { .row-top { grid-template-columns: 1fr; } .strip { grid-template-columns: repeat(2, 1fr); } }
+  #cv-eeg { height: 270px; background: rgba(3,8,14,0.7); border-radius: 8px; }
+  #cv-psd { height: 120px; background: rgba(3,8,14,0.7); border-radius: 8px; }
+  .strip canvas { height: 62px; background: rgba(3,8,14,0.7); border-radius: 8px; margin-top: 6px; }
+  .wv-val { font: 800 22px/1 inherit; font-variant-numeric: tabular-nums; }
+  .wv-val i { font: 500 11px inherit; color: var(--muted); font-style: normal; margin-left: 4px; }
+  .bands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .band { text-align: center; padding: 6px 2px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+  .band b { display: block; font: 800 15px/1.1 inherit; font-variant-numeric: tabular-nums; }
+  .band span { font: 700 9px var(--mono); letter-spacing: .8px; color: var(--muted); }
+  .idx { margin-top: 10px; display: grid; gap: 8px; }
+  .idx-row { display: grid; grid-template-columns: 96px 1fr 52px; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
+  .idx-row b { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.07); position: relative; overflow: hidden; }
+  .track .fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 99px; transition: width .4s; }
+  .track .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.45); }
 
-  .big-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: #f8fafc; }
-  .big-val span { font-size: 12px; color: var(--muted); font-weight: 500; }
-  .sub-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
-  canvas.wave { width: 100%; height: 74px; display: block; margin-top: 6px; background: rgba(6,12,20,0.65); border-radius: 2px; }
-  canvas.eeg-stack { width: 100%; height: 128px; display: block; background: rgba(6,12,20,0.65); border-radius: 2px; }
+  .sec-hdr { display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 0;
+    font: 800 11px/1 inherit; letter-spacing: 1.6px; text-transform: uppercase; color: var(--cyan); }
+  .sec-hdr span:last-child { color: var(--muted); font-weight: 600; letter-spacing: .6px; text-transform: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 8px; position: relative; overflow: hidden; transition: border-color .3s, box-shadow .3s; }
+  .tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ok); transition: background .3s; }
+  .tile.s1::before { background: var(--warn); } .tile.s2::before { background: var(--crit); }
+  .tile.s1 { border-color: rgba(251,191,36,0.4); }
+  .tile.s2 { border-color: rgba(248,113,113,0.6); box-shadow: 0 0 20px rgba(248,113,113,0.18); }
+  .t-top { display: flex; justify-content: space-between; align-items: center; font: 700 10px/1 inherit; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .t-val { margin-top: 7px; font: 800 26px/1 inherit; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .t-val i { font: 500 11px inherit; color: var(--muted); font-style: normal; margin-left: 4px; letter-spacing: 0; }
+  .tile.s1 .t-val { color: #fde68a; } .tile.s2 .t-val { color: #fecaca; }
+  .tile canvas { height: 26px; margin-top: 6px; }
+  .t-rng { font: 600 9.5px var(--mono); color: var(--muted); margin-top: 4px; opacity: .8; }
 
-  /* Center Photorealistic + Holographic Twin */
-  .twin-stage {
-    position: relative; min-height: 540px; border-radius: 4px; overflow: hidden;
-    background: radial-gradient(circle at 50% 45%, #17273b 0%, #0b131c 78%);
-    border: 1px solid var(--panel-border); display: flex; align-items: center; justify-content: center;
+  /* ---------- Twin tab ---------- */
+  .twin-grid { display: grid; grid-template-columns: 330px 1fr 340px; gap: 12px; align-items: stretch; }
+  @media (max-width: 1180px) { .twin-grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .stage {
+    position: relative; min-height: 700px; border-radius: 14px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 42%, #1a2d44 0%, #0a131f 70%);
+    border: 1px solid var(--line);
   }
-  .twin-actor {
-    position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-    transition: transform 0.6s ease;
-  }
-  .twin-actor img {
-    height: 540px; width: auto; max-width: 100%; object-fit: cover;
-    filter: contrast(1.06) brightness(0.95);
-    mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
-  }
-  #holo-flight, #holo-sleep {
-    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  }
-  .warn-strip {
-    background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45);
-    color: #fde68a; padding: 7px 10px; border-radius: 3px; font-size: 11px; font-weight: 700;
-    letter-spacing: 0.7px; text-transform: uppercase;
-  }
+  .stage .actor { position: absolute; inset: 0; display: flex; justify-content: center; transition: transform .6s ease; }
+  .stage .actor img { height: 100%; width: auto; max-width: none; object-fit: cover; mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); filter: contrast(1.06) saturate(1.05); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .scan { position: absolute; left: 0; right: 0; height: 90px; top: -90px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(79,227,238,0.13), transparent); animation: scan 5.5s linear infinite; }
+  @keyframes scan { to { top: 100%; } }
+  .stage-top { position: absolute; top: 12px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 3; }
+  .id-card { font: 700 10px/1.5 var(--mono); letter-spacing: 1px; color: var(--cyan); background: rgba(6,12,20,0.7); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .id-card b { color: var(--text); }
+  .layers { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .layer { font: 700 9.5px/1 inherit; letter-spacing: .9px; text-transform: uppercase; padding: 6px 9px; border-radius: 6px; cursor: pointer;
+    background: rgba(6,12,20,0.7); color: var(--muted); border: 1px solid var(--line); }
+  .layer.on { color: var(--cyan); border-color: var(--line-hi); background: rgba(79,227,238,0.1); }
+  .callout { position: absolute; z-index: 3; font: 600 11px/1.45 inherit; padding: 8px 11px; min-width: 150px; border-radius: 9px;
+    background: rgba(6,12,20,0.78); border: 1px solid var(--line-hi); backdrop-filter: blur(4px); transition: opacity .25s; }
+  .callout h4 { margin: 0 0 3px; font: 800 9.5px/1 inherit; letter-spacing: 1.3px; color: var(--cyan); }
+  .callout .row { display: flex; justify-content: space-between; gap: 14px; color: var(--muted); }
+  .callout .row b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .callout::before { content: ''; position: absolute; top: 50%; height: 1px; width: 70px; background: linear-gradient(90deg, var(--line-hi), transparent); }
+  .callout.right::before { right: 100%; background: linear-gradient(270deg, var(--line-hi), transparent); }
+  .callout.left::before { left: 100%; }
+  .vitals-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .vb { background: rgba(6,12,20,0.78); border: 1px solid var(--line); border-radius: 9px; padding: 7px 8px; text-align: center; }
+  .vb span { display: block; font: 700 9px var(--mono); letter-spacing: .8px; color: var(--muted); }
+  .vb b { font: 800 17px/1.3 inherit; font-variant-numeric: tabular-nums; }
+  .organ h3 { margin: 0 0 6px; font: 800 12px/1 inherit; letter-spacing: 1.4px; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+  .kv { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed rgba(120,170,220,0.12); color: var(--muted); font-size: 12px; }
+  .kv:last-child { border: 0; }
+  .kv b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .badge { font: 800 9.5px/1 inherit; letter-spacing: 1px; padding: 4px 8px; border-radius: 6px; text-transform: uppercase; }
+  .b0 { color: var(--ok); background: rgba(52,211,153,0.12); } .b1 { color: var(--warn); background: rgba(251,191,36,0.14); } .b2 { color: var(--crit); background: rgba(248,113,113,0.16); }
+  .ring-wrap { display: flex; gap: 14px; align-items: center; }
+  .ring { position: relative; width: 118px; height: 118px; flex: none; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .num b { font: 800 30px/1 inherit; font-variant-numeric: tabular-nums; }
+  .ring .num span { font: 700 9px var(--mono); color: var(--muted); letter-spacing: 1px; margin-top: 3px; }
+  .go { font: 800 20px/1.1 inherit; letter-spacing: 1.5px; }
+  .reco { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: rgba(91,157,255,0.08); border: 1px solid rgba(91,157,255,0.28); color: #cfe0f7; font-size: 12px; line-height: 1.5; }
+  .reco strong { display: block; font: 800 9.5px/1 inherit; letter-spacing: 1.3px; color: var(--blue); margin-bottom: 5px; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 250px; overflow: auto; font: 600 11px/1.5 var(--mono); }
+  #log li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(120,170,220,0.1); }
+  #log li time { color: var(--muted); flex: none; }
+  #log li.l1 span { color: var(--warn); } #log li.l2 span { color: var(--crit); } #log li.l0 span { color: #a7f3d0; }
 
-  /* Bottom Timeline */
-  .timeline-bar {
-    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 4px; padding: 8px 12px;
-  }
-  canvas.timeline-cv { width: 100%; height: 48px; display: block; }
-
-  /* Sleep Tab */
+  /* ---------- Sleep ---------- */
   .sleep-grid { display: grid; grid-template-columns: 420px 1fr; gap: 12px; }
-  @media (max-width: 1040px) { .sleep-grid { grid-template-columns: 1fr; } }
-  canvas.psg { width: 100%; height: 280px; display: block; background: rgba(6,12,20,0.75); border-radius: 3px; }
-  canvas.hypno { width: 100%; height: 140px; display: block; background: rgba(6,12,20,0.75); border-radius: 3px; }
-  .bar-row { margin-bottom: 6px; }
-  .bar-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
-  .bar-track { height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; }
-  .bar-fill { height: 100%; transition: width 0.25s ease; }
-  .btn {
-    background: #162436; color: var(--text); border: 1px solid var(--panel-border);
-    padding: 5px 11px; border-radius: 3px; cursor: pointer; font-size: 11px; font-weight: 700;
-  }
+  @media (max-width: 1100px) { .sleep-grid { grid-template-columns: 1fr; } }
+  #psg-canvas { height: 270px; background: rgba(3,8,14,0.7); border-radius: 8px; }
+  #hypno-canvas { height: 150px; background: rgba(3,8,14,0.7); border-radius: 8px; }
+  .bar-row { margin-bottom: 7px; } .bar-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .bar-track { height: 7px; background: rgba(255,255,255,0.07); border-radius: 99px; overflow: hidden; } .bar-fill { height: 100%; transition: width .25s; }
+  .btn { background: rgba(255,255,255,0.04); color: var(--text); border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px; cursor: pointer; font: 700 11px inherit; }
   .btn:hover { border-color: var(--cyan); color: var(--cyan); }
-  .btn-danger { border-color: var(--alert); color: #fecaca; background: rgba(248,113,113,0.16); }
-  .footer { text-align: center; font-size: 11px; color: var(--muted); padding-top: 2px; }
+  .btn.danger { border-color: rgba(248,113,113,0.5); color: #fecaca; background: rgba(248,113,113,0.12); }
+  .strip-msg { padding: 8px 11px; border-radius: 8px; border: 1px solid; font: 800 11px/1.3 inherit; letter-spacing: .8px; text-transform: uppercase; }
+
+  /* ---------- QNX tab ---------- */
+  .pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; align-items: stretch; }
+  @media (max-width: 1000px) { .pipe { grid-template-columns: 1fr; gap: 10px; } }
+  .node { margin: 0 14px 0 0; padding: 12px; border: 1px solid var(--line-hi); border-radius: 12px; background: linear-gradient(160deg, rgba(79,227,238,0.08), rgba(12,21,33,0.6)); position: relative; }
+  .node:last-child { margin-right: 0; }
+  .node:not(:last-child)::after { content: '▶'; position: absolute; right: -19px; top: 50%; transform: translateY(-50%); color: var(--cyan); font-size: 12px; animation: flow 1.2s infinite; }
+  @keyframes flow { 50% { opacity: .25; transform: translate(4px,-50%); } }
+  .node h4 { margin: 0; font: 800 14px inherit; letter-spacing: 2px; color: var(--cyan); display: flex; justify-content: space-between; align-items: center; }
+  .node .sd { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .node p { margin: 6px 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.45; min-height: 52px; }
+  .node .meta { font: 700 10px var(--mono); color: #bcd0e4; display: flex; flex-direction: column; gap: 3px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1000px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
+  .big { font: 800 30px/1 inherit; font-variant-numeric: tabular-nums; letter-spacing: -.5px; } .big i { font: 500 12px inherit; color: var(--muted); font-style: normal; margin-left: 4px; }
+  .why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 1000px) { .why { grid-template-columns: 1fr; } }
+  .why div { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12px; color: #b9cadb; line-height: 1.5; }
+  .why strong { display: block; color: var(--cyan); letter-spacing: 1.2px; font: 800 10.5px/1 inherit; margin-bottom: 6px; text-transform: uppercase; }
+  #cv-lat { height: 70px; margin-top: 8px; }
+  .footer { text-align: center; font-size: 10.5px; color: var(--muted); line-height: 1.6; padding: 2px 10px; }
 </style>
 </head>
 <body>
-<div class="hud-shell">
-  <div class="top-bar">
-    <div class="top-left">CREWTWIN <span>//</span> AEROSPACE HUMAN DIGITAL TWIN PLATFORM</div>
-    <div class="top-tabs">
-      <button class="tab-btn active" onclick="switchTab('flight', this)">Flight Monitor (QNX 8.0)</button>
-      <button class="tab-btn" onclick="switchTab('sleep', this)">Sleep Monitor (6-Ch PSG)</button>
-    </div>
-    <div class="top-right">
-      <span id="hdr-lat">QNX LAT: — us</span>
-      <span id="hdr-drops">DROPS: —</span>
-      <span id="state-pill" class="sys-badge st-CALIBRATING">SYSTEM: CALIBRATING</span>
-    </div>
-  </div>
+<div class="shell">
 
-  <div id="restart-banner"></div>
+  <!-- ================= HEADER ================= -->
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4fe3ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></div>
+      <div><h1>CREW<span>TWIN</span></h1><small>Real-time crew physiology · QNX 8.0 RTOS</small></div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="live"><kbd>1</kbd>Live Physiology</button>
+      <button class="tab" data-tab="twin"><kbd>2</kbd>Digital Twin</button>
+      <button class="tab" data-tab="sleep"><kbd>3</kbd>Sleep &amp; Circadian</button>
+      <button class="tab" data-tab="qnx"><kbd>4</kbd>QNX Platform</button>
+    </nav>
+    <div class="right">
+      <div class="seg" id="role-seg"><button data-role="pilot" class="on">Pilot</button><button data-role="astro">Astronaut</button></div>
+      <span class="chip" id="chip-clock">T+ <b>00:00:00</b></span>
+      <span class="chip" id="chip-link">LINK</span>
+      <span class="chip" id="chip-lat">LAT <b>—</b></span>
+      <span id="state-pill" class="pill st-CALIBRATING">CALIBRATING</span>
+    </div>
+  </header>
 
-  <!-- ================= TAB 1: FLIGHT MONITOR ================= -->
-  <div id="tab-flight" class="tab-pane active">
-    <div class="hud-grid">
-      <!-- LEFT: NEURO & CARDIOPULMONARY -->
+  <div id="banner"><span class="dot"></span><span id="banner-txt"></span><span class="act" id="banner-act"></span></div>
+
+  <!-- ================= TAB 1: LIVE PHYSIOLOGY ================= -->
+  <section id="tab-live" class="pane active">
+    <div class="row-top">
+      <div class="panel">
+        <div class="ptitle"><span>EEG · 4-channel scalp stream · Fp1 Fp2 Fz Pz · 250 Hz</span><span><span class="tag tag-qnx">QNX acq→dsp</span> <span class="tag tag-info" title="Raw samples stay inside the QNX pipeline; the UI receives DSP band powers (1 Hz) and the trace is rendered from them.">TRACE FROM BAND POWER</span></span></div>
+        <canvas id="cv-eeg"></canvas>
+      </div>
+      <div class="panel">
+        <div class="ptitle"><span>Spectral power · 2 s FFT / 1 s hop</span><span class="tag tag-qnx">QNX DSP</span></div>
+        <canvas id="cv-psd"></canvas>
+        <div class="bands">
+          <div class="band"><b id="bd-theta" style="color:#fbbf24">—</b><span>θ THETA</span></div>
+          <div class="band"><b id="bd-alpha" style="color:#4fe3ee">—</b><span>α ALPHA</span></div>
+          <div class="band"><b id="bd-beta" style="color:#5b9dff">—</b><span>β BETA</span></div>
+          <div class="band"><b id="bd-gamma" style="color:#c084fc">—</b><span>γ GAMMA</span></div>
+        </div>
+        <div class="idx">
+          <div class="idx-row"><span>Drowsiness z(D)</span><div class="track"><div class="fill" id="ix-D" style="background:#f87171"></div><div class="mark" style="left:50%"></div></div><b id="ixv-D">—</b></div>
+          <div class="idx-row"><span>Workload z(L)</span><div class="track"><div class="fill" id="ix-L" style="background:#5b9dff"></div><div class="mark" style="left:50%"></div></div><b id="ixv-L">—</b></div>
+          <div class="idx-row"><span>Engagement z(E)</span><div class="track"><div class="fill" id="ix-E" style="background:#34d399"></div><div class="mark" style="left:50%"></div></div><b id="ixv-E">—</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="strip">
+      <div class="panel"><div class="ptitle"><span>ECG · Lead II</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-hr" style="color:#4fe3ee">—<i>BPM</i></div><canvas id="cv-ecg"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>PPG · Pulse oximetry</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-spo2" style="color:#fb7185">—<i>% SpO₂</i></div><canvas id="cv-ppg"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>Respiration · Chest band</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-rr" style="color:#5b9dff">—<i>br/min</i></div><canvas id="cv-resp"></canvas></div>
+      <div class="panel"><div class="ptitle"><span>EDA · Skin conductance</span><span class="tag tag-sim">SIM</span></div><div class="wv-val" id="wv-eda" style="color:#a78bfa">—<i>µS</i></div><canvas id="cv-eda"></canvas></div>
+    </div>
+
+    <div class="sec-hdr"><span id="tiles-title">Crew health &amp; performance parameters</span><span id="tiles-sub"></span></div>
+    <div id="tiles" class="tiles"></div>
+  </section>
+
+  <!-- ================= TAB 2: DIGITAL TWIN ================= -->
+  <section id="tab-twin" class="pane">
+    <div class="twin-grid">
       <div class="col">
-        <div class="sec-hdr"><span>NEURO &amp; CARDIOPULMONARY METRICS</span><span class="tag tag-qnx">QNX DSP</span></div>
-
-        <div class="panel">
-          <div class="panel-title"><span>EEG BRAINWAVE ACTIVITY</span><span class="tag tag-qnx">LIVE</span></div>
-          <canvas id="cv-eeg" class="eeg-stack" width="316" height="128"></canvas>
-          <div class="sub-row">
-            <span id="lbl-alpha">Alpha: —</span>
-            <span id="lbl-beta">Beta: —</span>
-            <span id="lbl-gamma">Gamma: —</span>
-          </div>
+        <div class="panel organ"><h3><span>🧠 BRAIN</span><span class="badge b0" id="o-brain-b">NOMINAL</span></h3>
+          <div class="kv"><span>Drowsiness D</span><b id="o-D">—</b></div>
+          <div class="kv"><span>Workload L</span><b id="o-L">—</b></div>
+          <div class="kv"><span>Engagement E</span><b id="o-E">—</b></div>
+          <div class="kv"><span>Blink rate</span><b id="o-blink">—</b></div>
+          <div class="kv"><span>Reaction time (PVT)</span><b id="o-pvt">—</b></div>
         </div>
-
-        <div class="panel">
-          <div class="panel-title"><span>HEART RATE / HRV</span><span class="tag tag-sim">SIMULATED</span></div>
-          <div class="big-val"><span id="v-hr" style="font-size:22px;color:#fff;">72</span> <span>BPM</span> &nbsp;|&nbsp; <span style="font-size:13px;">HRV:</span> <span id="v-hrv" style="font-size:18px;color:var(--cyan);">68</span> <span>ms</span></div>
-          <canvas id="cv-ecg" class="wave" width="316" height="74"></canvas>
-          <div class="sub-row">
-            <span id="v-spo2">SpO2: 98.6%</span>
-            <span id="v-stress">Stress Idx: 24/100</span>
-          </div>
+        <div class="panel organ"><h3><span>❤ CARDIOVASCULAR</span><span class="badge b0" id="o-heart-b">NOMINAL</span></h3>
+          <div class="kv"><span>Heart rate</span><b id="o-hr">—</b></div>
+          <div class="kv"><span>HRV (RMSSD)</span><b id="o-hrv">—</b></div>
+          <div class="kv"><span>Blood pressure</span><b id="o-bp">—</b></div>
+          <div class="kv"><span>Stress index</span><b id="o-stress">—</b></div>
         </div>
-
-        <div class="panel">
-          <div class="panel-title"><span>RESPIRATORY FUNCTION</span><span class="tag tag-sim">SIMULATED</span></div>
-          <div class="big-val"><span id="v-rr" style="font-size:22px;color:#fff;">14</span> <span>RPM</span> &nbsp;|&nbsp; <span style="font-size:13px;">TIDAL VOL:</span> <span id="v-tv" style="font-size:18px;color:var(--cyan);">0.58</span> <span>L</span></div>
-          <canvas id="cv-resp" class="wave" width="316" height="74"></canvas>
+        <div class="panel organ"><h3><span>🫁 PULMONARY &amp; ENVIRONMENT</span><span class="badge b0" id="o-lung-b">NOMINAL</span></h3>
+          <div class="kv"><span>Respiration</span><b id="o-rr">—</b></div>
+          <div class="kv"><span>SpO₂</span><b id="o-spo2">—</b></div>
+          <div class="kv"><span id="o-e1l">—</span><b id="o-e1">—</b></div>
+          <div class="kv"><span id="o-e2l">—</span><b id="o-e2">—</b></div>
         </div>
       </div>
 
-      <!-- CENTER: PHOTOREALISTIC PILOT + LIVE HOLOGRAPHIC ORGANS -->
-      <div class="twin-stage">
-        <div id="actor-flight" class="twin-actor">
-          <img id="img-alert" src="/pilot_flight.jpg" alt="Captain Digital Twin" />
-          <img id="img-drowsy" src="/pilot_drowsy.jpg" alt="Drowsy Captain Digital Twin"
-               style="position:absolute; inset:0; margin:auto; opacity:0; transition:opacity 0.18s ease;" />
+      <div class="stage" id="stage">
+        <div class="actor" id="actor">
+          <img id="img-alert" src="/pilot_flight.jpg" alt="Crew digital twin" />
+          <img id="img-drowsy" src="/pilot_drowsy.jpg" alt="Drowsy crew digital twin" style="position:absolute; top:0; height:100%; opacity:0; transition:opacity .18s" />
         </div>
-        <canvas id="holo-flight" width="640" height="540"></canvas>
+        <canvas id="holo"></canvas>
+        <div class="scan"></div>
+        <div class="stage-top">
+          <div class="id-card">CREW TWIN · <b id="id-role">PILOT</b><br>STATE <b id="id-state">—</b> · CONF <b id="id-conf">—</b></div>
+          <div class="layers" id="layers">
+            <div class="layer on" data-l="eeg">EEG sensors</div><div class="layer on" data-l="brain">Brain</div>
+            <div class="layer on" data-l="heart">Heart</div><div class="layer on" data-l="lungs">Lungs</div><div class="layer on" data-l="call">Labels</div>
+          </div>
+        </div>
+        <div class="callout left" id="co-brain" style="top:6%; left:calc(50% + 125px)"><h4>CEREBRAL · EEG</h4><div class="row"><span>α / β</span><b id="co-ab">—</b></div><div class="row"><span>D · L</span><b id="co-dl">—</b></div></div>
+        <div class="callout left" id="co-heart" style="top:50%; left:calc(50% + 140px)"><h4>CARDIAC</h4><div class="row"><span>HR</span><b id="co-hr">—</b></div><div class="row"><span>HRV</span><b id="co-hrv">—</b></div></div>
+        <div class="callout right" id="co-lung" style="top:60%; right:calc(50% + 150px)"><h4>PULMONARY</h4><div class="row"><span>RR</span><b id="co-rr">—</b></div><div class="row"><span>SpO₂</span><b id="co-spo2">—</b></div></div>
+        <div class="vitals-bar" id="vitals-bar"></div>
       </div>
 
-      <!-- RIGHT: COGNITIVE & PERFORMANCE ANALYTICS -->
       <div class="col">
-        <div class="sec-hdr"><span>COGNITIVE &amp; PERFORMANCE ANALYTICS</span><span class="tag tag-qnx">QNX STATE</span></div>
-
         <div class="panel">
-          <div class="panel-title"><span>COGNITIVE WORKLOAD (L)</span><span class="tag tag-qnx">QNX</span></div>
-          <div class="big-val"><span id="v-L" style="font-size:22px;color:#fff;">0.20</span> <span id="v-L-tag">// OPTIMAL</span></div>
-          <canvas id="cv-work" class="wave" width="316" height="68"></canvas>
-        </div>
-
-        <div class="panel">
-          <div class="panel-title"><span>DROWSINESS &amp; FATIGUE (D)</span><span class="tag tag-qnx">QNX</span></div>
-          <div class="big-val"><span id="v-D" style="font-size:22px;color:#fff;">1.80</span> <span id="v-kss">// KSS 3/9</span></div>
-          <canvas id="cv-drowsy" class="wave" width="316" height="68"></canvas>
-        </div>
-
-        <div class="panel">
-          <div class="panel-title"><span>ENGAGEMENT &amp; BLINKS</span><span class="tag tag-qnx">QNX</span></div>
-          <div class="big-val"><span id="v-E" style="font-size:22px;color:#fff;">0.55</span> <span>E</span> &nbsp;|&nbsp; <span id="v-blink" style="font-size:18px;color:var(--cyan);">15.0</span> <span>/min</span></div>
-          <div class="sub-row">
-            <span id="v-cogidx">Cognitive State Index: 84 / 100</span>
-            <span id="v-longblink">Long Blinks: NO</span>
+          <div class="ptitle"><span>Crew readiness</span><span class="tag tag-qnx">QNX + fusion</span></div>
+          <div class="ring-wrap">
+            <div class="ring">
+              <svg width="118" height="118"><circle cx="59" cy="59" r="50" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/><circle id="ring-arc" cx="59" cy="59" r="50" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="0" style="transition:all .6s"/></svg>
+              <div class="num"><b id="rd-num">—</b><span>READINESS</span></div>
+            </div>
+            <div><div class="go" id="rd-go">GO</div><div style="color:var(--muted);font-size:11.5px;margin-top:5px;line-height:1.45" id="rd-sub">All monitored parameters nominal.</div></div>
           </div>
+          <div class="reco"><strong>RECOMMENDED ACTION</strong><span id="rd-act">No action required.</span></div>
         </div>
-
         <div class="panel">
-          <div class="panel-title"><span>CONFIDENCE &amp; BIOMETRIC RELIABILITY</span><span class="tag tag-qnx">QNX</span></div>
-          <div class="big-val"><span id="v-conf" style="font-size:22px;color:var(--ok);">94%</span> <span id="v-qual">// SIGNAL: GOOD</span></div>
+          <div class="ptitle"><span>Active risk factors</span></div>
+          <div id="risks" style="display:grid;gap:7px"></div>
         </div>
-
-        <div id="safety-box" class="warn-strip">
-          PHYSIOLOGICAL SAFETY: NOMINAL · RESPONSIVE
+        <div class="panel" style="flex:1">
+          <div class="ptitle"><span>Event &amp; alert log</span><span class="tag tag-qnx">FLIGHT RECORDER</span></div>
+          <ul id="log"></ul>
         </div>
       </div>
     </div>
+  </section>
 
-    <!-- BOTTOM TIMELINE -->
-    <div class="timeline-bar">
-      <div class="sec-hdr" style="margin-bottom:4px;"><span>PHYSIOLOGICAL TIMELINE &amp; EVENT HISTORY</span><span id="tl-clock">t = 0.0 s</span></div>
-      <canvas id="cv-timeline" class="timeline-cv" width="1380" height="48"></canvas>
-    </div>
-  </div>
-
-  <!-- ================= TAB 2: SLEEP MONITOR ================= -->
-  <div id="tab-sleep" class="tab-pane">
+  <!-- ================= TAB 3: SLEEP ================= -->
+  <section id="tab-sleep" class="pane">
     <div class="sleep-grid">
-      <div class="twin-stage" style="min-height:520px;">
-        <div id="actor-sleep" class="twin-actor">
-          <img src="/pilot_sleep.jpg" alt="Sleeping Captain Digital Twin" />
-        </div>
-        <canvas id="holo-sleep" width="420" height="520"></canvas>
+      <div class="stage" style="min-height:560px">
+        <div class="actor"><img src="/pilot_sleep.jpg" alt="Sleeping crew twin" /></div>
+        <canvas id="holo-sleep"></canvas>
+        <div class="scan"></div>
+        <div class="stage-top"><div class="id-card">REST PERIOD · <b id="sl-role">PILOT</b><br>STAGE <b id="sl-stage2">—</b> · <b id="sl-clock">00:00</b></div></div>
       </div>
-
       <div class="col">
         <div class="panel">
-          <div class="panel-title">
-            <span>6-CHANNEL SLEEP EEG POLYSOMNOGRAPHY (F3, F4, C3, C4, O1, O2)</span>
-            <span class="tag tag-sim">REAL-TIME STREAM</span>
+          <div class="ptitle"><span>6-channel sleep EEG · F3 F4 C3 C4 O1 O2</span><span class="tag tag-sim">SIMULATED PSG</span></div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn" onclick="sleepSpeed=1">1×</button><button class="btn" onclick="sleepSpeed=6">6× demo</button><button class="btn" onclick="sleepSpeed=18">18× cycles</button>
+            <button class="btn danger" onclick="triggerApnea()">Trigger apnea event</button>
+            <span id="sl-cycle" style="margin-left:auto;color:var(--cyan);font-weight:800;letter-spacing:1px">CYCLE 1/5</span>
           </div>
-          <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
-            <button class="btn" onclick="sleepSpeed=1">1x Speed</button>
-            <button class="btn" onclick="sleepSpeed=6">6x Demo Speed</button>
-            <button class="btn" onclick="sleepSpeed=18">18x Fast Cycles</button>
-            <button class="btn btn-danger" onclick="triggerApnea()">Trigger Apnea Event</button>
-            <span id="sl-clock" style="margin-left:auto; font-size:12px; color:var(--cyan); font-weight:700;">00:00</span>
-          </div>
-          <canvas id="psg-canvas" class="psg" width="880" height="280"></canvas>
+          <canvas id="psg-canvas"></canvas>
         </div>
-
-        <div style="display:grid; grid-template-columns: 280px 1fr; gap:10px;">
+        <div style="display:grid;grid-template-columns:290px 1fr;gap:12px">
           <div class="panel">
-            <div class="panel-title"><span>PROBABILISTIC STAGE</span><span id="sl-stage" style="color:var(--cyan);font-size:14px;">N2</span></div>
-            <div class="bar-row"><div class="bar-lbl"><span>Wake (W)</span><span id="p-W-t">0%</span></div><div class="bar-track"><div id="p-W" class="bar-fill" style="width:0%;background:#38bdf8"></div></div></div>
-            <div class="bar-row"><div class="bar-lbl"><span>Stage 1 (N1)</span><span id="p-N1-t">0%</span></div><div class="bar-track"><div id="p-N1" class="bar-fill" style="width:0%;background:#a78bfa"></div></div></div>
-            <div class="bar-row"><div class="bar-lbl"><span>Stage 2 (N2)</span><span id="p-N2-t">0%</span></div><div class="bar-track"><div id="p-N2" class="bar-fill" style="width:0%;background:#60a5fa"></div></div></div>
-            <div class="bar-row"><div class="bar-lbl"><span>Stage 3 (N3)</span><span id="p-N3-t">0%</span></div><div class="bar-track"><div id="p-N3" class="bar-fill" style="width:0%;background:#34d399"></div></div></div>
-            <div class="bar-row"><div class="bar-lbl"><span>REM</span><span id="p-REM-t">0%</span></div><div class="bar-track"><div id="p-REM" class="bar-fill" style="width:0%;background:#f43f5e"></div></div></div>
-            <div id="sl-apnea-box" class="warn-strip" style="margin-top:8px;">APNEA: CLEAR · SpO2 98%</div>
+            <div class="ptitle"><span>Probabilistic stage</span><span id="sl-stage" style="color:var(--cyan);font-size:16px">N2</span></div>
+            <div class="bar-row"><div class="bar-lbl"><span>Wake</span><span id="p-W-t">0%</span></div><div class="bar-track"><div id="p-W" class="bar-fill" style="background:#38bdf8"></div></div></div>
+            <div class="bar-row"><div class="bar-lbl"><span>N1</span><span id="p-N1-t">0%</span></div><div class="bar-track"><div id="p-N1" class="bar-fill" style="background:#a78bfa"></div></div></div>
+            <div class="bar-row"><div class="bar-lbl"><span>N2</span><span id="p-N2-t">0%</span></div><div class="bar-track"><div id="p-N2" class="bar-fill" style="background:#60a5fa"></div></div></div>
+            <div class="bar-row"><div class="bar-lbl"><span>N3 (deep)</span><span id="p-N3-t">0%</span></div><div class="bar-track"><div id="p-N3" class="bar-fill" style="background:#34d399"></div></div></div>
+            <div class="bar-row"><div class="bar-lbl"><span>REM</span><span id="p-REM-t">0%</span></div><div class="bar-track"><div id="p-REM" class="bar-fill" style="background:#f43f5e"></div></div></div>
+            <div id="sl-apnea-box" class="strip-msg" style="margin-top:6px">Apnea clear · SpO₂ 98%</div>
           </div>
-
           <div class="panel">
-            <div class="panel-title"><span>PROBABILISTIC HYPNOGRAM (4–5 REM CYCLES + APNEA)</span><span id="sl-cycle">CYCLE 1/5</span></div>
-            <canvas id="hypno-canvas" class="hypno" width="560" height="140"></canvas>
+            <div class="ptitle"><span>Hypnogram · 5 REM cycles + apnea markers</span></div>
+            <canvas id="hypno-canvas"></canvas>
+            <div class="reco" id="sl-reco" style="margin-top:10px"></div>
           </div>
         </div>
       </div>
     </div>
-  </div>
+  </section>
+
+  <!-- ================= TAB 4: QNX PLATFORM ================= -->
+  <section id="tab-qnx" class="pane">
+    <div class="panel">
+      <div class="ptitle"><span>QNX Neutrino 8.0 · multi-process real-time pipeline (message passing, SCHED_FIFO)</span><span class="tag tag-qnx">x86_64 QEMU</span></div>
+      <div class="pipe">
+        <div class="node"><h4>ACQ<span class="sd"></span></h4><p>Receives 250 Hz × 4-ch EEG over UDP :5005 and forwards sample blocks by <b>MsgSend</b>.</p><div class="meta"><span>prio 50 RX / 45 TX · SCHED_FIFO</span><span id="n-acq">—</span></div></div>
+        <div class="node"><h4>DSP<span class="sd"></span></h4><p>Biquad filters (HP / LP / 50 Hz notch), Hann-window FFT, blink detector, signal-quality gate.</p><div class="meta"><span>prio 40 · name_attach</span><span id="n-dsp">—</span></div></div>
+        <div class="node"><h4>STATE<span class="sd"></span></h4><p>Personal 60 s baseline, indices D / L / E, hysteresis state machine, confidence, flushed CSV flight log.</p><div class="meta"><span>prio 30 · name_attach</span><span id="n-state">—</span></div></div>
+        <div class="node"><h4>UI<span class="sd"></span></h4><p>Publishes JSON telemetry over UDP :5006 to this HUD. Supervisor respawns any crashed stage in &lt;1 s.</p><div class="meta"><span>prio 20 · supervisor 500 ms watchdog</span><span id="n-ui">—</span></div></div>
+      </div>
+    </div>
+    <div class="grid4">
+      <div class="panel"><div class="ptitle"><span>Pipeline hop latency</span></div><div class="big" id="q-lat">—<i>µs</i></div><div style="color:var(--muted);font-size:11px;margin-top:6px" id="q-lat-sub">—</div></div>
+      <div class="panel"><div class="ptitle"><span>Dropped packets</span></div><div class="big" id="q-drops">—</div><div style="color:var(--muted);font-size:11px;margin-top:6px">Goal: 0 under CPU load</div></div>
+      <div class="panel"><div class="ptitle"><span>Pipeline uptime</span></div><div class="big" id="q-up">—<i>s</i></div><div style="color:var(--muted);font-size:11px;margin-top:6px">Monotonic clock, QNX <code>CLOCK_MONOTONIC</code></div></div>
+      <div class="panel"><div class="ptitle"><span>Supervisor restarts</span></div><div class="big" id="q-rs">0</div><div style="color:var(--muted);font-size:11px;margin-top:6px" id="q-rs-sub">Run <code>demo_kill_dsp.sh</code> to inject a fault</div></div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span>Latency history (60 s)</span><span class="tag tag-qnx">LIVE</span></div>
+      <canvas id="cv-lat"></canvas>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span>Why this needs a real-time OS</span></div>
+      <div class="why">
+        <div><strong>Deterministic scheduling</strong>Fixed-priority SCHED_FIFO keeps acquisition ahead of the UI, so a busy HUD can never starve the EEG path.</div>
+        <div><strong>Fault isolation</strong>Each stage is its own process. A crash in DSP is caught by the supervisor and recovered while acquisition keeps buffering — no human in the loop.</div>
+        <div><strong>Autonomous &amp; offline</strong>Everything runs on the vehicle. No ground link needed for deep-space crews with multi-minute comm delay.</div>
+      </div>
+    </div>
+  </section>
 
   <div class="footer">
-    Research prototype only — NOT a medical device. EEG metrics &amp; state machine run on QNX 8.0; autonomic/cardiopulmonary &amp; 6-ch sleep polysomnography are simulated for multimodal digital-twin demonstration.
+    Research prototype — <b>not a medical device</b>. EEG-derived indices (D, L, E), state machine and flight log run on QNX 8.0 and are research proxies with unvalidated placeholder thresholds.
+    ECG, PPG, respiration, EDA, environment, G-load, radiation and sleep PSG panels are <b>simulated</b> and tagged SIM to show the multimodal twin.
   </div>
 </div>
 
 <script>
-function switchTab(id, btn) {
-  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + id).classList.add('active');
-  btn.classList.add('active');
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const TAU = Math.PI * 2;
+function fit(c) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return null;
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { x, w, h };
 }
 
-// ================= LIVE QNX DATA =================
-let qnxData = {
-  state: 'CALIBRATING', t: 0, conf: 0.2, D: 1.8, L: 0.2, E: 0.55,
-  theta: 20, alpha: 80, beta: 60, gamma: 10,
-  zD: 0, zL: 0, zE: 0, blink: 15, long_blink: 0, poor: 0, lat_us: 0, drops: 0
-};
-const histD = [], histL = [], timelineEvents = [];
-let simHR = 72, simHRV = 68, simRR = 14, simSpO2 = 98.6;
+/* =========================================================
+   STATE
+   ========================================================= */
+let role = 'pilot', activeTab = 'live';
+let Q = { state: 'CALIBRATING', t: 0, conf: 0.2, D: 1.8, L: 0.2, E: 0.55, theta: 20, alpha: 80, beta: 60, gamma: 10,
+          zD: 0, zL: 0, zE: 0, blink: 15, long_blink: 0, poor: 0, lat_us: 0, drops: 0 };
+let lastRx = 0, live = false, restarts = 0, lastRestart = '';
+const latHist = [];
+const events = [];
+let simT = 0;
 
+function logEvent(msg, lvl) {
+  const d = new Date();
+  events.unshift({ ts: d.toTimeString().slice(0, 8), msg, lvl });
+  if (events.length > 60) events.pop();
+  const ul = $('log');
+  ul.innerHTML = events.map(e => `<li class="l${e.lvl}"><time>${e.ts}</time><span>${e.msg}</span></li>`).join('');
+}
+
+/* ---------- QNX telemetry (SSE) ---------- */
 const es = new EventSource('/events');
-es.onmessage = (ev) => {
-  const d = JSON.parse(ev.data);
+es.onmessage = ev => {
+  let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
   if (d.type === 'restart') {
-    const b = document.getElementById('restart-banner');
-    b.style.display = 'block';
-    b.textContent = `SUPERVISOR RESTART NOTICE: '${d.proc}' restarted (count=${d.count}, reason=${d.reason}, t=${d.t.toFixed(1)}s)`;
-    timelineEvents.push({ t: d.t, label: 'RESTART ' + d.proc.toUpperCase(), color: '#f87171' });
+    restarts = d.count || restarts + 1; lastRestart = `'${d.proc}' respawned (${d.reason})`;
+    logEvent(`SUPERVISOR: ${d.proc.toUpperCase()} restarted — ${d.reason}`, 2);
     return;
   }
   if (d.type !== 'state') return;
-  const prevState = qnxData.state;
-  qnxData = d;
-  if (prevState !== d.state) {
-    timelineEvents.push({ t: d.t, label: d.state, color: d.state === 'OK' ? '#34d399' : '#fbbf24' });
-    if (timelineEvents.length > 8) timelineEvents.shift();
-  }
-
-  const pill = document.getElementById('state-pill');
-  pill.textContent = 'SYSTEM: ' + d.state;
-  pill.className = 'sys-badge st-' + d.state;
-  document.getElementById('hdr-lat').textContent = `QNX LAT: ${d.lat_us} us`;
-  document.getElementById('hdr-drops').textContent = `DROPS: ${d.drops}`;
-  document.getElementById('tl-clock').textContent = `t = ${d.t.toFixed(1)} s`;
-
-  document.getElementById('lbl-alpha').textContent = `Alpha: ${(d.alpha||0).toFixed(1)}`;
-  document.getElementById('lbl-beta').textContent = `Beta: ${(d.beta||0).toFixed(1)}`;
-  document.getElementById('lbl-gamma').textContent = `Gamma: ${(d.gamma||0).toFixed(1)}`;
-
-  document.getElementById('v-L').textContent = d.L.toFixed(2);
-  document.getElementById('v-L-tag').textContent = d.state === 'CAUTION_OVERLOADED' ? '// HIGH LOAD' : '// OPTIMAL';
-  document.getElementById('v-D').textContent = d.D.toFixed(2);
-  const kss = Math.min(9, Math.max(1, Math.round(3 + Math.max(0, d.zD) * 1.5 + (d.long_blink ? 2 : 0))));
-  document.getElementById('v-kss').textContent = `// KSS ${kss}/9`;
-  document.getElementById('v-E').textContent = d.E.toFixed(2);
-  document.getElementById('v-blink').textContent = d.blink.toFixed(1);
-  const cogIdx = Math.max(10, Math.min(100, Math.round(88 - Math.max(0, d.zD) * 16 - Math.max(0, d.zL) * 4)));
-  document.getElementById('v-cogidx').textContent = `Cognitive State Index: ${cogIdx} / 100`;
-  document.getElementById('v-longblink').textContent = `Long Blinks: ${d.long_blink ? 'YES (>500ms)' : 'NO'}`;
-  document.getElementById('v-conf').textContent = `${Math.round(d.conf * 100)}%`;
-  document.getElementById('v-qual').textContent = `// SIGNAL: ${d.poor ? 'POOR' : 'GOOD'}`;
-
-  const isLoad = d.state === 'CAUTION_OVERLOADED';
-  const isDrowsy = d.state === 'ALERT_DROWSY' || d.state === 'CAUTION_DROWSY';
-  simHR = Math.round(isLoad ? 92 + Math.sin(d.t)*3 : isDrowsy ? 58 + Math.sin(d.t)*2 : 72 + Math.sin(d.t)*2);
-  simHRV = Math.round(isLoad ? 24 : isDrowsy ? 62 : 48);
-  simRR = Math.round(isLoad ? 19 : isDrowsy ? 11 : 14);
-  simSpO2 = isDrowsy ? 97.4 : 98.6;
-  const stress = isLoad ? 74 : isDrowsy ? 42 : 24;
-
-  document.getElementById('v-hr').textContent = simHR;
-  document.getElementById('v-hrv').textContent = simHRV;
-  document.getElementById('v-rr').textContent = simRR;
-  document.getElementById('v-spo2').textContent = `SpO2: ${simSpO2.toFixed(1)}%`;
-  document.getElementById('v-stress').textContent = `Stress Idx: ${stress}/100`;
-
-  const sBox = document.getElementById('safety-box');
-  if (d.state === 'ALERT_DROWSY') {
-    sBox.textContent = 'SAFETY ALERT: DROWSINESS / LOSS-OF-RESPONSIVENESS RISK';
-    sBox.style.borderColor = 'var(--alert)'; sBox.style.color = '#fecaca';
-  } else if (isLoad || d.state === 'CAUTION_DROWSY') {
-    sBox.textContent = `SAFETY CAUTION: ${d.state} · MONITOR CLOSELY`;
-    sBox.style.borderColor = 'var(--warn)'; sBox.style.color = '#fde68a';
-  } else {
-    sBox.textContent = 'PHYSIOLOGICAL SAFETY: NOMINAL · RESPONSIVE';
-    sBox.style.borderColor = 'rgba(52,211,153,0.45)'; sBox.style.color = '#a7f3d0';
-  }
-
-  histD.push(d.zD); if (histD.length > 60) histD.shift();
-  histL.push(d.zL); if (histL.length > 60) histL.shift();
-  drawBarSpark('cv-work', histL, '#60a5fa');
-  drawBarSpark('cv-drowsy', histD, '#f87171');
-  drawTimeline();
+  lastRx = performance.now(); live = true;
+  ingest(d);
 };
-
-function drawBarSpark(id, arr, color) {
-  const c = document.getElementById(id), ctx = c.getContext('2d');
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  if (arr.length < 2) return;
-  const maxV = Math.max(3, ...arr.map(Math.abs));
-  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
-  arr.forEach((v, i) => {
-    const x = (i / 59) * (w - 8) + 4;
-    const y = h - 8 - ((Math.max(-1, v) + 1) / (maxV + 1)) * (h - 16);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
+function ingest(d) {
+  if (d.state !== Q.state) logEvent(`STATE → ${d.state}`, d.state === 'OK' ? 0 : d.state === 'CALIBRATING' ? 0 : d.state === 'ALERT_DROWSY' ? 2 : 1);
+  Q = d;
+  latHist.push(d.lat_us || 0); if (latHist.length > 60) latHist.shift();
 }
 
-function drawTimeline() {
-  const c = document.getElementById('cv-timeline'), ctx = c.getContext('2d');
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = 'rgba(92,225,230,0.4)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(20, 26); ctx.lineTo(w - 20, 26); ctx.stroke();
-  timelineEvents.forEach((ev, idx) => {
-    const x = 40 + (idx / Math.max(1, timelineEvents.length - 1)) * (w - 140);
-    ctx.fillStyle = ev.color;
-    ctx.beginPath(); ctx.arc(x, 26, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#cbd5e1'; ctx.font = '10px monospace';
-    ctx.fillText(`${ev.t.toFixed(0)}s ${ev.label}`, x - 18, 14);
+/* ---------- Demo generator (used only when QNX is not streaming) ---------- */
+let demoQ = null, demoT = 0;
+function demoFrame() {
+  const c = demoT % 150; let st = 'OK';
+  if (c < 15) st = 'CALIBRATING'; else if (c < 45) st = 'OK'; else if (c < 52) st = 'CAUTION_DROWSY';
+  else if (c < 75) st = 'ALERT_DROWSY'; else if (c < 95) st = 'OK'; else if (c < 125) st = 'CAUTION_OVERLOADED';
+  const T = {
+    CALIBRATING: [1.8, .25, .55, 20, 80, 60, 10, 15, 0], OK: [1.8, .25, .55, 20, 80, 60, 10, 15, 0],
+    CAUTION_DROWSY: [2.5, .25, .45, 30, 100, 45, 8, 11, 0], ALERT_DROWSY: [3.4, .2, .3, 42, 120, 28, 6, 8, 1],
+    CAUTION_OVERLOADED: [1.6, .62, .8, 36, 60, 95, 16, 22, 0],
+  }[st];
+  if (!demoQ) demoQ = { D: T[0], L: T[1], E: T[2], theta: T[3], alpha: T[4], beta: T[5], gamma: T[6], blink: T[7] };
+  const k = .22; const j = () => (Math.random() - .5);
+  demoQ.D = lerp(demoQ.D, T[0], k); demoQ.L = lerp(demoQ.L, T[1], k); demoQ.E = lerp(demoQ.E, T[2], k);
+  demoQ.theta = lerp(demoQ.theta, T[3], k); demoQ.alpha = lerp(demoQ.alpha, T[4], k);
+  demoQ.beta = lerp(demoQ.beta, T[5], k); demoQ.gamma = lerp(demoQ.gamma, T[6], k); demoQ.blink = lerp(demoQ.blink, T[7], k);
+  demoT++;
+  const lat = 2600 + Math.round(Math.random() * 3200) + (Math.random() < .03 ? 6000 : 0);
+  return { type: 'state', state: st, t: demoT, conf: st === 'CALIBRATING' ? clamp(c / 15 * .6, .15, .6) : .93 - j() * .04,
+    D: demoQ.D + j() * .05, L: demoQ.L + j() * .02, E: demoQ.E + j() * .02,
+    theta: demoQ.theta + j() * 2, alpha: demoQ.alpha + j() * 4, beta: demoQ.beta + j() * 3, gamma: demoQ.gamma + j(),
+    zD: (demoQ.D - 1.8) / .35, zL: (demoQ.L - .25) / .12, zE: (demoQ.E - .55) / .12,
+    blink: demoQ.blink, long_blink: T[8], poor: 0, lat_us: lat, drops: 0 };
+}
+setInterval(() => {
+  if (performance.now() - lastRx > 4000) { live = false; ingest(demoFrame()); }
+}, 1000);
+
+/* =========================================================
+   PHYSIOLOGY MODEL (simulated modalities, state-coupled)
+   ========================================================= */
+const P = { hr: 72, hrv: 52, rr: 14, spo2: 98.3, sys: 118, dia: 76, core: 36.9, skin: 33.4, eda: 3.2, hydr: 93,
+            gz: 1, cabAlt: 7800, pvt: 255, sdr: 8, co2: 2.6, ppo2: 21.1, rad: .6, debt: 1.2, circ: .7 };
+function stepPhys(dt) {
+  simT += dt;
+  const s = Q.state, load = s === 'CAUTION_OVERLOADED', drow = s === 'ALERT_DROWSY' || s === 'CAUTION_DROWSY';
+  const cyc = (simT % 40) / 40;
+  const gz = role === 'pilot' ? 1 + (cyc > .72 && cyc < .86 ? 4.2 * Math.sin((cyc - .72) / .14 * Math.PI) : 0) : 1;
+  const tg = {
+    hr: (load ? 95 : drow ? 58 : 72) + (gz - 1) * 7, hrv: load ? 24 : drow ? 66 : 52, rr: load ? 19 : drow ? 11 : 14,
+    spo2: (drow ? 97.1 : 98.4) - (gz - 1) * .35, sys: (load ? 136 : drow ? 108 : 118) + (gz - 1) * 4, dia: load ? 88 : drow ? 68 : 76,
+    core: drow ? 36.55 : load ? 37.2 : 36.9, skin: load ? 32.4 : drow ? 34 : 33.4, eda: load ? 9 : drow ? 1.7 : 3.2,
+    hydr: 93 - Math.min(20, simT / 160),
+    cabAlt: 7800 + 650 * Math.sin(simT / 60), pvt: 250 + clamp(Q.zD || 0, 0, 5) * 55 + (load ? 25 : 0) + (gz > 3 ? 40 : 0),
+    sdr: clamp(7 + clamp(Q.zD || 0, 0, 5) * 7 + (load ? 6 : 0) + (gz > 2.5 ? 20 : 0), 0, 100),
+    co2: 2.6 + .9 * Math.sin(simT / 90) + (load ? .5 : 0) + Math.max(0, Math.sin(simT / 170)) * 1.1,
+    ppo2: 21.1 + .25 * Math.sin(simT / 75),
+    rad: .6 + .5 * Math.pow(Math.max(0, Math.sin(simT / 55)), 8) * 4 + .08 * Math.sin(simT / 7),
+    debt: 1.2 + simT / 900 + (drow ? .6 : 0), circ: .7 + (drow ? .9 : 0) + simT / 3000,
+  };
+  for (const k in tg) P[k] = lerp(P[k], tg[k], k === 'gz' ? 1 : .06) + (['hr', 'rr', 'eda', 'sys'].includes(k) ? (Math.random() - .5) * .25 : 0);
+  P.gz = gz; P.hrv = clamp(P.hrv, 8, 120);
+}
+setInterval(() => stepPhys(.25), 250);
+
+/* =========================================================
+   METRIC DEFINITIONS (what must be watched, per role)
+   status: 0 ok / 1 caution / 2 critical
+   ========================================================= */
+const rangeStat = (v, w, c) => (c && ((c[0] != null && v < c[0]) || (c[1] != null && v > c[1]))) ? 2 : (w && ((w[0] != null && v < w[0]) || (w[1] != null && v > w[1]))) ? 1 : 0;
+const ALL = ['pilot', 'astro'];
+const METRICS = [
+  { id: 'D', lbl: 'Drowsiness D', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.D, st: () => Q.state === 'ALERT_DROWSY' ? 2 : Q.state === 'CAUTION_DROWSY' ? 1 : 0, rng: '(θ+α)/β · vs baseline', tip: 'EEG slow-wave ratio. Rising D = loss of vigilance / micro-sleep risk.' },
+  { id: 'L', lbl: 'Workload L', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.L, st: () => Q.state === 'CAUTION_OVERLOADED' ? 1 : 0, rng: 'θ(Fz)/α(Pz) · vs baseline', tip: 'Frontal theta over parietal alpha. High L = cognitive overload.' },
+  { id: 'E', lbl: 'Engagement E', unit: '', dec: 2, src: 'QNX', roles: ALL, get: () => Q.E, st: () => 0, rng: 'β/(α+θ) · informational', tip: 'Task engagement / attention index.' },
+  { id: 'blink', lbl: 'Blink rate', unit: '/min', dec: 1, src: 'QNX', roles: ALL, get: () => Q.blink, st: () => Q.long_blink ? 2 : (Q.blink < 9 ? 1 : 0), rng: 'normal 10–25 · long blink >500 ms', tip: 'Fp1/Fp2 blink detector. Long blinks and low rate indicate eye-closure fatigue.' },
+  { id: 'conf', lbl: 'Signal confidence', unit: '%', dec: 0, src: 'QNX', roles: ALL, get: () => Q.conf * 100, st: () => Q.state === 'CALIBRATING' ? 0 : Q.poor ? 1 : rangeStat(Q.conf * 100, [50, null], [30, null]), rng: 'trust ≥ 60 %', tip: 'DSP signal-quality + baseline maturity score (0–1).' },
+  { id: 'hr', lbl: 'Heart rate', unit: 'BPM', dec: 0, src: 'SIM', roles: ALL, get: () => P.hr, w: [48, 105], c: [40, 130], rng: 'normal 50–100', tip: 'Tachy/brady-cardia, workload and G-load response.' },
+  { id: 'hrv', lbl: 'HRV (RMSSD)', unit: 'ms', dec: 0, src: 'SIM', roles: ALL, get: () => P.hrv, w: [20, null], c: [12, null], rng: 'normal ≥ 25 ms', tip: 'Autonomic balance. Low HRV = sustained stress / fatigue.' },
+  { id: 'spo2', lbl: 'SpO₂', unit: '%', dec: 1, src: 'SIM', roles: ALL, get: () => P.spo2, w: [95, null], c: [90, null], rng: 'normal ≥ 95 %', tip: 'Hypoxia screening (cabin pressure loss, G-induced).' },
+  { id: 'rr', lbl: 'Respiration', unit: 'br/min', dec: 0, src: 'SIM', roles: ALL, get: () => P.rr, w: [9, 22], c: [6, 28], rng: 'normal 10–20', tip: 'Breathing rate: hyperventilation, apnea, CO₂ symptoms.' },
+  { id: 'bp', lbl: 'Blood pressure', unit: 'mmHg', dec: 0, src: 'SIM', roles: ALL, get: () => P.sys, fmt: () => `${Math.round(P.sys)}/${Math.round(P.dia)}`, w: [95, 140], c: [85, 160], rng: 'normal 90–130 / 60–85', tip: 'Cardiovascular load. Critical under G or orthostatic stress.' },
+  { id: 'core', lbl: 'Core temperature', unit: '°C', dec: 2, src: 'SIM', roles: ALL, get: () => P.core, w: [36.2, 37.6], c: [35.5, 38.5], rng: 'normal 36.4–37.5', tip: 'Heat strain in suit / cockpit; circadian trough marker.' },
+  { id: 'eda', lbl: 'Stress (EDA)', unit: 'µS', dec: 1, src: 'SIM', roles: ALL, get: () => P.eda, w: [null, 8], c: [null, 14], rng: 'calm 1–6 µS', tip: 'Electrodermal activity — sympathetic arousal.' },
+  { id: 'hydr', lbl: 'Hydration', unit: '%', dec: 0, src: 'SIM', roles: ALL, get: () => P.hydr, w: [85, null], c: [75, null], rng: 'target ≥ 85 %', tip: 'Dehydration degrades cognition and G-tolerance.' },
+  /* pilot-specific */
+  { id: 'gz', lbl: 'G-load (Gz)', unit: 'G', dec: 1, src: 'SIM', roles: ['pilot'], get: () => P.gz, w: [null, 4], c: [null, 7], rng: 'sustained > 4 G = G-LOC risk', tip: 'Sustained +Gz drains cerebral blood flow → G-LOC.' },
+  { id: 'cab', lbl: 'Cabin altitude', unit: 'ft', dec: 0, src: 'SIM', roles: ['pilot'], get: () => P.cabAlt, w: [null, 10000], c: [null, 14000], rng: 'hypoxia risk > 10,000 ft', tip: 'Cabin pressure altitude → hypoxia time-of-useful-consciousness.' },
+  { id: 'pvt', lbl: 'Reaction time (PVT)', unit: 'ms', dec: 0, src: 'SIM', roles: ['pilot'], get: () => P.pvt, w: [null, 330], c: [null, 450], rng: 'alert < 300 ms', tip: 'Psychomotor vigilance proxy — slower = lapses.' },
+  { id: 'sdr', lbl: 'Disorientation risk', unit: '%', dec: 0, src: 'SIM', roles: ['pilot'], get: () => P.sdr, w: [null, 35], c: [null, 60], rng: 'spatial-D / vestibular', tip: 'Spatial disorientation risk from fatigue + manoeuvre loading.' },
+  /* astronaut-specific */
+  { id: 'co2', lbl: 'Cabin CO₂ (ppCO₂)', unit: 'mmHg', dec: 1, src: 'SIM', roles: ['astro'], get: () => P.co2, w: [null, 4], c: [null, 6], rng: 'ISS target < 4 mmHg', tip: 'CO₂ build-up causes headache, drowsiness, cognitive decline.' },
+  { id: 'ppo2', lbl: 'ppO₂', unit: 'kPa', dec: 1, src: 'SIM', roles: ['astro'], get: () => P.ppo2, w: [19.5, 25], c: [16, 30], rng: 'safe 19.5–25 kPa', tip: 'Oxygen partial pressure — hypoxia and fire-risk window.' },
+  { id: 'rad', lbl: 'Radiation dose rate', unit: 'µSv/h', dec: 2, src: 'SIM', roles: ['astro'], get: () => P.rad, w: [null, 2], c: [null, 5], rng: 'SAA pass raises rate', tip: 'Cumulative radiation exposure (SAA / solar events).' },
+  { id: 'debt', lbl: 'Sleep debt', unit: 'h', dec: 1, src: 'SIM', roles: ['astro'], get: () => P.debt, w: [null, 3], c: [null, 5], rng: 'target < 2 h', tip: 'Accumulated sleep deficit vs 8 h need.' },
+  { id: 'circ', lbl: 'Circadian misalign', unit: 'h', dec: 1, src: 'SIM', roles: ['astro'], get: () => P.circ, w: [null, 2], c: [null, 4], rng: 'phase shift from body clock', tip: 'Light/dark cycle disruption (16 sunrises per day in LEO).' },
+];
+function mStatus(m) { return m.st ? m.st() : rangeStat(m.get(), m.w, m.c); }
+function mFmt(m) { return m.fmt ? m.fmt() : m.get().toFixed(m.dec); }
+const sparkH = {}; const prevStat = {};
+function activeMetrics() { return METRICS.filter(m => m.roles.includes(role)); }
+
+function buildTiles() {
+  const host = $('tiles'); host.innerHTML = '';
+  activeMetrics().forEach(m => {
+    const el = document.createElement('div'); el.className = 'tile'; el.id = 'tile-' + m.id; el.title = m.tip;
+    el.innerHTML = `<div class="t-top"><span>${m.lbl}</span><span class="tag ${m.src === 'QNX' ? 'tag-qnx' : 'tag-sim'}">${m.src}</span></div>
+      <div class="t-val"><span id="tv-${m.id}">—</span><i>${m.unit}</i></div><canvas id="ts-${m.id}"></canvas><div class="t-rng">${m.rng}</div>`;
+    host.appendChild(el);
+  });
+  const n = activeMetrics().length;
+  $('tiles-title').textContent = role === 'pilot' ? 'Pilot health & performance parameters' : 'Astronaut health & environment parameters';
+  $('tiles-sub').textContent = `${n} parameters monitored · hover a tile for clinical relevance`;
+}
+function updateTiles() {
+  activeMetrics().forEach(m => {
+    const s = mStatus(m);
+    const el = $('tile-' + m.id); if (!el) return;
+    el.className = 'tile s' + s;
+    $('tv-' + m.id).textContent = mFmt(m);
+    const h = sparkH[m.id] || (sparkH[m.id] = []);
+    h.push(m.get()); if (h.length > 90) h.shift();
+    if (activeTab === 'live') drawSpark($('ts-' + m.id), h, s);
+    const key = role + m.id;
+    if (s > (prevStat[key] || 0) && s > 0) logEvent(`${m.lbl}: ${s === 2 ? 'CRITICAL' : 'CAUTION'} (${mFmt(m)} ${m.unit})`, s);
+    prevStat[key] = s;
   });
 }
+function drawSpark(c, h, s) {
+  const f = fit(c); if (!f || h.length < 2) return; const { x, w, h: H } = f;
+  x.clearRect(0, 0, w, H);
+  let mn = Math.min(...h), mx = Math.max(...h); if (mx - mn < 1e-6) { mx += 1; mn -= 1; }
+  x.strokeStyle = s === 2 ? '#f87171' : s === 1 ? '#fbbf24' : '#4fe3ee'; x.lineWidth = 1.5; x.beginPath();
+  h.forEach((v, i) => { const px = i / 89 * w, py = H - 3 - (v - mn) / (mx - mn) * (H - 6); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+  x.stroke();
+}
 
-// ================= HOLOGRAPHIC ORGAN OVERLAY + LIVE WAVEFORMS =================
-let wavePhase = 0;
-let lastBlinkAt = 0;
-const ecgBuf = new Array(160).fill(0);
-const respBuf = new Array(160).fill(0);
-const eegBufs = [new Array(160).fill(0), new Array(160).fill(0), new Array(160).fill(0), new Array(160).fill(0)];
+/* =========================================================
+   READINESS FUSION
+   ========================================================= */
+let readiness = 100;
+function computeReadiness() {
+  let pen = 0; const risks = [];
+  activeMetrics().forEach(m => { const s = mStatus(m); if (s) { pen += s === 2 ? 20 : 7; risks.push({ m, s }); } });
+  pen += clamp(Q.zD || 0, 0, 5) * 5 + clamp(Q.zL || 0, 0, 5) * 2;
+  readiness = lerp(readiness, clamp(100 - pen, 0, 100), .35);
+  risks.sort((a, b) => b.s - a.s);
+  return risks;
+}
+const ACTIONS = {
+  pilot: {
+    ALERT_DROWSY: 'Alert co-pilot / engage autopilot · cool cabin air · active task (checklist read-back) · plan rest on landing.',
+    CAUTION_DROWSY: 'Increase cockpit light & airflow · switch to manual tasks · verify altitude / cabin pressure.',
+    CAUTION_OVERLOADED: 'Shed non-critical tasks · defer secondary checklists · enable automation · request ATC priority.',
+    crit: 'Review flagged parameter — consider oxygen mask, reduce G-manoeuvres, descend if cabin altitude high.',
+  },
+  astro: {
+    ALERT_DROWSY: 'Pause current task · verify CO₂ scrubbers · 20-min restorative break · notify flight surgeon.',
+    CAUTION_DROWSY: 'Schedule light exposure · hydrate · defer EVA/critical ops · check cabin CO₂.',
+    CAUTION_OVERLOADED: 'Defer secondary tasks · ground-assist checklist · use autonomy support · short breathing reset.',
+    crit: 'Review flagged parameter — check life-support loop, radiation shelter protocol or sleep schedule.',
+  },
+};
+function updateReadiness() {
+  const risks = computeReadiness(); const r = Math.round(readiness);
+  const worst = risks[0] ? risks[0].s : 0;
+  const lvl = (r < 50 || worst === 2 || Q.state === 'ALERT_DROWSY') ? 2 : (r < 78 || worst === 1 || Q.state.startsWith('CAUTION')) ? 1 : 0;
+  const col = ['#34d399', '#fbbf24', '#f87171'][lvl];
+  $('rd-num').textContent = r; $('rd-num').style.color = col;
+  const arc = $('ring-arc'); arc.style.stroke = col; arc.style.strokeDashoffset = (314 * (1 - r / 100)).toFixed(1);
+  $('rd-go').textContent = ['GO', 'CAUTION', 'NO-GO'][lvl]; $('rd-go').style.color = col;
+  $('rd-sub').textContent = lvl === 0 ? 'All monitored parameters nominal.' : `${risks.length} parameter${risks.length === 1 ? '' : 's'} outside nominal envelope.`;
+  let act = 'No action required — continue mission.';
+  const A = ACTIONS[role];
+  if (A[Q.state]) act = A[Q.state]; else if (worst === 2) act = A.crit;
+  $('rd-act').textContent = act;
+  $('risks').innerHTML = risks.length ? risks.slice(0, 6).map(({ m, s }) =>
+    `<div class="kv" style="border:0;padding:0;align-items:center"><span>${m.lbl}</span><span class="badge b${s}">${mFmt(m)} ${m.unit}</span></div>`).join('')
+    : '<div style="color:var(--muted);font-size:12px">No active risk factors.</div>';
 
-function drawHologram(canvasId, opts) {
-  const c = document.getElementById(canvasId), ctx = c.getContext('2d');
-  if (c.clientWidth > 0 && c.clientHeight > 0 &&
-      (c.width !== c.clientWidth || c.height !== c.clientHeight)) {
-    c.width = c.clientWidth;
-    c.height = c.clientHeight;
+  const b = $('banner');
+  if (lvl === 0 || activeTab === 'sleep') { b.className = ''; b.style.display = 'none'; }
+  else {
+    b.removeAttribute('style'); b.className = lvl === 2 ? 'crit' : 'warn';
+    $('banner-txt').textContent = (lvl === 2 ? 'CREW ALERT · ' : 'CAUTION · ') + ((Q.state === 'CALIBRATING' || Q.state === 'OK') ? '' : Q.state.replace('_', ' ')) + (risks[0] ? ` · ${risks[0].m.lbl} ${mFmt(risks[0].m)} ${risks[0].m.unit}` : '');
+    $('banner-act').textContent = act;
   }
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  const t = performance.now() / 1000;
-  const cx = w * 0.5;
-
-  // Anatomical Brain + 10-20 EEG Sensor Mapping over cranium
-  const brainY = opts.sleep ? h * 0.28 : h * 0.145;
-  const brainPulse = 0.65 + 0.35 * Math.sin(t * 3.8);
-  const brainCol = opts.brainRgb ? opts.brainRgb : (opts.rem ? '244,63,94' : '92,225,230');
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-
-  // Soft cortical halo
-  const bg = ctx.createRadialGradient(cx, brainY, 6, cx, brainY, 64);
-  bg.addColorStop(0, `rgba(${brainCol},${0.45 * brainPulse})`);
-  bg.addColorStop(0.65, `rgba(${brainCol},0.16)`);
-  bg.addColorStop(1, `rgba(${brainCol},0)`);
-  ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.ellipse(cx, brainY, 56, 38, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Left & Right cerebral hemisphere outlines + cortical sulci
-  [-1, 1].forEach(side => {
-    ctx.save();
-    ctx.translate(cx + side * 2, brainY);
-    ctx.scale(side, 1);
-
-    ctx.strokeStyle = `rgba(${brainCol},0.72)`;
-    ctx.fillStyle = `rgba(${brainCol},0.10)`;
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(2, -26);
-    ctx.bezierCurveTo(28, -28, 44, -12, 42, 6);
-    ctx.bezierCurveTo(40, 20, 22, 26, 4, 22);
-    ctx.bezierCurveTo(1, 12, 1, -12, 2, -26);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Subtle gyri/sulci folds
-    ctx.strokeStyle = `rgba(186,230,253,0.48)`;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(7, -15); ctx.quadraticCurveTo(22, -18, 30, -8);
-    ctx.moveTo(8, -2);  ctx.quadraticCurveTo(24, -5, 34, 4);
-    ctx.moveTo(8, 10);  ctx.quadraticCurveTo(20, 8, 27, 15);
-    ctx.stroke();
-    ctx.restore();
-  });
-
-  // 4 Anatomical EEG Electrodes (Fp1, Fp2, Fz, Pz) + montage links
-  const nodes = [
-    { lbl: 'Fp1', x: cx - 19, y: brainY + 11, col: '#5ce1e6' },
-    { lbl: 'Fp2', x: cx + 19, y: brainY + 11, col: '#34d399' },
-    { lbl: 'Fz',  x: cx,      y: brainY - 3,  col: '#fbbf24' },
-    { lbl: 'Pz',  x: cx,      y: brainY - 21, col: '#c084fc' },
-  ];
-  ctx.strokeStyle = 'rgba(92,225,230,0.32)';
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  ctx.moveTo(nodes[0].x, nodes[0].y); ctx.lineTo(nodes[2].x, nodes[2].y);
-  ctx.lineTo(nodes[1].x, nodes[1].y);
-  ctx.moveTo(nodes[2].x, nodes[2].y); ctx.lineTo(nodes[3].x, nodes[3].y);
-  ctx.stroke();
-
-  nodes.forEach((n, idx) => {
-    const rPulse = 3.2 + 1.2 * Math.sin(t * 4.5 + idx * 1.4);
-    ctx.strokeStyle = n.col;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.arc(n.x, n.y, rPulse + 2.5, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = n.col;
-    ctx.beginPath(); ctx.arc(n.x, n.y, 2.4, 0, Math.PI * 2); ctx.fill();
-  });
-
-  // Lungs Hologram over chest
-  const lungY = opts.sleep ? h * 0.68 : h * 0.59;
-  const breathScale = opts.apnea ? 0.92 : (1.0 + 0.07 * Math.sin(t * (opts.rr / 60) * Math.PI * 2));
-  const lungColor = opts.apnea ? '248,113,113' : '92,225,230';
-
-  // Trachea & bronchi
-  ctx.strokeStyle = `rgba(${lungColor},0.55)`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(cx, lungY - 76); ctx.lineTo(cx, lungY - 36);
-  ctx.moveTo(cx, lungY - 38); ctx.lineTo(cx - 24, lungY - 18);
-  ctx.moveTo(cx, lungY - 38); ctx.lineTo(cx + 24, lungY - 18);
-  ctx.stroke();
-
-  [-1, 1].forEach(side => {
-    ctx.save();
-    ctx.translate(cx + side * 40, lungY);
-    ctx.scale(breathScale, breathScale);
-    const lg = ctx.createRadialGradient(0, 0, 5, 0, 0, 62);
-    lg.addColorStop(0, `rgba(${lungColor},0.42)`);
-    lg.addColorStop(1, `rgba(${lungColor},0)`);
-    ctx.fillStyle = lg;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 32, 54, side * 0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(${lungColor},0.68)`;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.restore();
-  });
-
-  // Beating Heart Hologram
-  const beat = Math.pow(Math.max(0, Math.sin(t * (opts.hr / 60) * Math.PI)), 6);
-  const heartScale = 1.0 + 0.18 * beat;
-  ctx.save();
-  ctx.translate(cx + 10, lungY + 6);
-  ctx.scale(heartScale, heartScale);
-  const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-  hg.addColorStop(0, 'rgba(255,255,255,0.95)');
-  hg.addColorStop(0.45, 'rgba(92,225,230,0.82)');
-  hg.addColorStop(1, 'rgba(92,225,230,0)');
-  ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  // Aerospace Callout Leader Lines
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = 'rgba(148,163,184,0.75)';
-  ctx.font = '10px monospace';
-  ctx.lineWidth = 1;
-
-  const callouts = [
-    { x1: cx + 38, y1: brainY - 12, x2: cx + 105, y2: brainY - 30, txt: 'EEG SENSOR MAPPING' },
-    { x1: cx + 22, y1: lungY + 6,   x2: cx + 110, y2: lungY - 35,  txt: 'CARDIAC BIOMETRICS' },
-    { x1: cx - 48, y1: lungY + 12,  x2: cx - 125, y2: lungY + 25,  txt: 'PULMONARY FREQ' },
-  ];
-  callouts.forEach(cl => {
-    ctx.beginPath(); ctx.moveTo(cl.x1, cl.y1); ctx.lineTo(cl.x2, cl.y2); ctx.stroke();
-    ctx.fillStyle = '#5ce1e6'; ctx.beginPath(); ctx.arc(cl.x1, cl.y1, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#cbd5e1'; ctx.fillText(cl.txt, cl.x2 > cx ? cl.x2 + 4 : cl.x2 - 88, cl.y2 + 3);
-  });
-  ctx.restore();
+  return { lvl, r };
 }
 
-function stepLiveWaves() {
-  wavePhase += 0.08;
-  const beatPos = (wavePhase * (simHR / 60) * 0.45) % 1;
-  let ecg = 0;
-  if (beatPos > 0.12 && beatPos < 0.18) ecg = 0.25;
-  else if (beatPos >= 0.22 && beatPos < 0.24) ecg = -0.25;
-  else if (beatPos >= 0.24 && beatPos < 0.27) ecg = 1.1;
-  else if (beatPos >= 0.27 && beatPos < 0.30) ecg = -0.35;
-  else if (beatPos > 0.42 && beatPos < 0.54) ecg = 0.32 * Math.sin(((beatPos - 0.42) / 0.12) * Math.PI);
-  ecgBuf.push(ecg); if (ecgBuf.length > 160) ecgBuf.shift();
+/* =========================================================
+   HEADER / TEXT UPDATES (4 Hz)
+   ========================================================= */
+function fmtClock(s) { s = Math.floor(s); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, '0')).join(':'); }
+function updateText() {
+  const pill = $('state-pill'); pill.textContent = Q.state.replace('_', ' '); pill.className = 'pill st-' + Q.state;
+  $('chip-clock').innerHTML = `T+ <b>${fmtClock(Q.t)}</b>`;
+  const lk = $('chip-link'); lk.className = 'chip ' + (live ? 'link-live' : 'link-demo'); lk.textContent = live ? '● LIVE · QNX 8.0' : '◌ DEMO DATA · QNX OFFLINE';
+  $('chip-lat').innerHTML = `LAT <b>${(Q.lat_us / 1000).toFixed(1)} ms</b> · DROPS <b>${Q.drops}</b>`;
 
-  const resp = Math.sin(wavePhase * (simRR / 14) * 0.65);
-  respBuf.push(resp); if (respBuf.length > 160) respBuf.shift();
+  const tot = Q.theta + Q.alpha + Q.beta + Q.gamma || 1;
+  [['theta'], ['alpha'], ['beta'], ['gamma']].forEach(([b]) => $('bd-' + b).textContent = (Q[b] / tot * 100).toFixed(0) + '%');
+  [['D', 'zD'], ['L', 'zL'], ['E', 'zE']].forEach(([k, z]) => {
+    const v = clamp(Q[z] || 0, -3, 6); $('ix-' + k).style.width = ((v + 3) / 9 * 100) + '%'; $('ixv-' + k).textContent = (Q[z] >= 0 ? '+' : '') + (Q[z] || 0).toFixed(1) + 'σ';
+  });
+  $('wv-hr').firstChild.nodeValue = Math.round(P.hr);
+  $('wv-spo2').firstChild.nodeValue = P.spo2.toFixed(1);
+  $('wv-rr').firstChild.nodeValue = Math.round(P.rr);
+  $('wv-eda').firstChild.nodeValue = P.eda.toFixed(1);
 
-  const amps = [
-    Math.min(1.6, (qnxData.alpha || 40) / 80),
-    Math.min(1.6, (qnxData.beta || 40) / 60),
-    Math.min(1.6, (qnxData.gamma || 10) / 20),
-    Math.min(1.6, (qnxData.theta || 20) / 50),
-  ];
-  const freqs = [1.8, 3.2, 4.8, 1.0];
-  for (let i = 0; i < 4; i++) {
-    eegBufs[i].push(amps[i] * Math.sin(wavePhase * freqs[i] * 2.5 + i));
-    if (eegBufs[i].length > 160) eegBufs[i].shift();
+  /* twin tab */
+  $('id-role').textContent = role === 'pilot' ? 'PILOT' : 'ASTRONAUT'; $('sl-role').textContent = $('id-role').textContent;
+  $('id-state').textContent = Q.state.replace('_', ' '); $('id-conf').textContent = Math.round(Q.conf * 100) + '%';
+  const set = (id, v) => $(id).textContent = v;
+  set('o-D', Q.D.toFixed(2)); set('o-L', Q.L.toFixed(2)); set('o-E', Q.E.toFixed(2)); set('o-blink', Q.blink.toFixed(1) + ' /min'); set('o-pvt', Math.round(P.pvt) + ' ms');
+  set('o-hr', Math.round(P.hr) + ' BPM'); set('o-hrv', Math.round(P.hrv) + ' ms'); set('o-bp', `${Math.round(P.sys)}/${Math.round(P.dia)}`);
+  set('o-stress', clamp(Math.round(P.eda * 8 + (60 - P.hrv) * .6), 0, 100) + ' / 100');
+  set('o-rr', Math.round(P.rr) + ' br/min'); set('o-spo2', P.spo2.toFixed(1) + ' %');
+  if (role === 'pilot') { set('o-e1l', 'G-load'); set('o-e1', P.gz.toFixed(1) + ' G'); set('o-e2l', 'Cabin altitude'); set('o-e2', Math.round(P.cabAlt) + ' ft'); }
+  else { set('o-e1l', 'Cabin CO₂'); set('o-e1', P.co2.toFixed(1) + ' mmHg'); set('o-e2l', 'Radiation'); set('o-e2', P.rad.toFixed(2) + ' µSv/h'); }
+  const badge = (id, s) => { const e = $(id); e.className = 'badge b' + s; e.textContent = ['NOMINAL', 'CAUTION', 'CRITICAL'][s]; };
+  const g = id => mStatus(METRICS.find(m => m.id === id));
+  const envS = role === 'pilot' ? Math.max(g('gz'), g('cab')) : Math.max(g('co2'), g('ppo2'));
+  badge('o-brain-b', Math.max(g('D'), g('L'), g('blink')));
+  badge('o-heart-b', Math.max(g('hr'), g('hrv'), g('bp')));
+  badge('o-lung-b', Math.max(g('rr'), g('spo2'), envS));
+  set('co-ab', `${(Q.alpha).toFixed(0)} / ${(Q.beta).toFixed(0)}`); set('co-dl', `${Q.D.toFixed(2)} · ${Q.L.toFixed(2)}`);
+  set('co-hr', Math.round(P.hr) + ' bpm'); set('co-hrv', Math.round(P.hrv) + ' ms'); set('co-rr', Math.round(P.rr) + ' /min'); set('co-spo2', P.spo2.toFixed(1) + ' %');
+  const vb = [['HR', Math.round(P.hr), g('hr')], ['SpO₂', P.spo2.toFixed(0) + '%', g('spo2')], ['RESP', Math.round(P.rr), g('rr')], ['TEMP', P.core.toFixed(1), g('core')], ['STRESS', P.eda.toFixed(1), g('eda')]];
+  $('vitals-bar').innerHTML = vb.map(([l, v, s]) => `<div class="vb"><span>${l}</span><b style="color:${['#e6eef7', '#fbbf24', '#f87171'][s]}">${v}</b></div>`).join('');
+
+  /* qnx tab */
+  set('q-lat', ''); $('q-lat').innerHTML = `${Q.lat_us}<i>µs</i>`;
+  $('q-lat-sub').textContent = `${(Q.lat_us / 100000 * 100).toFixed(2)} % of the 100 ms packet period`;
+  set('q-drops', Q.drops); $('q-up').innerHTML = `${Math.floor(Q.t)}<i>s</i>`; set('q-rs', restarts);
+  if (lastRestart) set('q-rs-sub', lastRestart);
+  const upd = (id, t) => set(id, t);
+  upd('n-acq', `rx 250 Hz · ${Q.drops} drops`); upd('n-dsp', `FFT window 2 s · poor=${Q.poor}`); upd('n-state', `state=${Q.state}`); upd('n-ui', `conf=${Q.conf.toFixed(2)} · lat=${Q.lat_us} µs`);
+  set('sl-reco', ''); $('sl-reco').innerHTML = `<strong>REST GUIDANCE (${role === 'pilot' ? 'PILOT' : 'ASTRONAUT'})</strong>` + (role === 'pilot'
+    ? 'Controlled-rest naps ≤ 40 min limit sleep inertia. Target ≥ 7 h in 24 h; avoid N3 wake-ups before duty.'
+    : 'Align sleep with ship-clock, 8 h target, minimise light exposure & CO₂ in crew quarters; monitor apnea and SpO₂ overnight.');
+}
+setInterval(() => { updateTiles(); updateText(); const rd = updateReadiness(); window._rd = rd; }, 250);
+
+/* =========================================================
+   LIVE WAVEFORMS
+   ========================================================= */
+const N_EEG = 1000, eeg = [0, 1, 2, 3].map(() => new Float32Array(N_EEG));
+const eegPh = [0, 1, 2, 3].map(c => [c * 1.1, c * 2.3, c * .7, c * 1.9]);
+let eegT = 0, eegAcc = 0, nextBlink = 1.5, blinkStart = -9, blinkLong = false, ptr = 0;
+const strip = { ecg: new Float32Array(360), ppg: new Float32Array(360), resp: new Float32Array(360), eda: new Float32Array(360) };
+let ecgPh = 0, respPh = 0, stripAcc = 0, edaWalk = 0;
+const gauss = (x, m, s, a) => a * Math.exp(-Math.pow((x - m) / s, 2));
+const ecgShape = p => gauss(p, .18, .03, .13) + gauss(p, .365, .008, -.12) + gauss(p, .39, .011, 1) + gauss(p, .42, .01, -.25) + gauss(p, .66, .055, .28);
+const ppgShape = p => gauss(p, .28, .09, 1) + gauss(p, .55, .07, .35);
+
+function eegSample(ch, tt) {
+  const sq = v => Math.min(14, Math.sqrt(Math.max(1, v))), a = sq(Q.alpha), b = sq(Q.beta), g = sq(Q.gamma), th = sq(Q.theta);
+  const ph = eegPh[ch], occ = ch === 3 ? 1.35 : ch === 2 ? .9 : .75;
+  let v = a * 1.55 * occ * Math.sin(TAU * 10.2 * tt + ph[0]) + b * .9 * Math.sin(TAU * 19 * tt + ph[1]) * (1 + .4 * Math.sin(TAU * .7 * tt + ch))
+        + g * .5 * Math.sin(TAU * 36 * tt + ph[2]) + th * (ch === 2 ? 1.5 : 1.0) * Math.sin(TAU * 5.8 * tt + ph[3]) + (Math.random() - .5) * 4;
+  const dur = blinkLong ? .6 : .25, bt = tt - blinkStart;
+  if (bt >= 0 && bt < dur) { const e = Math.sin(Math.PI * bt / dur); v += e * (ch < 2 ? 52 : ch === 2 ? 14 : 3); }
+  return v;
+}
+function stepWaves(dt) {
+  eegAcc += dt * 250; const n = Math.min(40, Math.floor(eegAcc)); eegAcc -= n;
+  for (let i = 0; i < n; i++) {
+    eegT += 1 / 250;
+    if (eegT >= nextBlink) { blinkStart = eegT; blinkLong = !!Q.long_blink; nextBlink = eegT + (60 / Math.max(4, Q.blink || 15)) * (.7 + Math.random() * .6); }
+    for (let c = 0; c < 4; c++) eeg[c][ptr] = eegSample(c, eegT);
+    ptr = (ptr + 1) % N_EEG;
   }
+  stripAcc += dt * 120; const m = Math.min(20, Math.floor(stripAcc)); stripAcc -= m;
+  for (let i = 0; i < m; i++) {
+    ecgPh = (ecgPh + (P.hr / 60) / 120) % 1; respPh = (respPh + (P.rr / 60) / 120) % 1;
+    edaWalk = lerp(edaWalk, (Math.random() - .5) * .25, .02);
+    const phasic = (Math.sin(simT * .9) > .96 ? .25 : 0);
+    const push = (a, v) => { a.copyWithin(0, 1); a[a.length - 1] = v; };
+    push(strip.ecg, ecgShape(ecgPh) + (Math.random() - .5) * .02);
+    push(strip.ppg, ppgShape((ecgPh + .12) % 1) * (1 - (P.gz - 1) * .08));
+    push(strip.resp, Math.sin(TAU * respPh) * .8 + .1 * Math.sin(TAU * respPh * 2.5));
+    push(strip.eda, P.eda + edaWalk + phasic);
+  }
+}
+function drawEEG() {
+  const f = fit($('cv-eeg')); if (!f) return; const { x, w, h } = f;
+  x.clearRect(0, 0, w, h);
+  const labels = ['Fp1', 'Fp2', 'Fz', 'Pz'], cols = ['#4fe3ee', '#34d399', '#fbbf24', '#c084fc'], lane = h / 4, left = 46;
+  x.strokeStyle = 'rgba(120,170,220,0.09)'; x.lineWidth = 1; x.beginPath();
+  for (let s = 0; s <= 4; s++) { const px = left + (w - left - 6) * s / 4; x.moveTo(px, 0); x.lineTo(px, h); }
+  for (let r = 1; r < 4; r++) { x.moveTo(left, r * lane); x.lineTo(w, r * lane); } x.stroke();
+  x.font = '700 11px ui-monospace, Consolas, monospace';
+  for (let c = 0; c < 4; c++) {
+    const y0 = lane * (c + .5); x.fillStyle = cols[c]; x.fillText(labels[c], 8, y0 + 4);
+    x.strokeStyle = cols[c]; x.lineWidth = 1.25; x.beginPath();
+    const step = 2; let first = true;
+    for (let i = 0; i < N_EEG; i += step) {
+      const v = eeg[c][(ptr + i) % N_EEG]; const px = left + (i / (N_EEG - 1)) * (w - left - 6);
+      const py = clamp(y0 - v * .55, y0 - lane * .48, y0 + lane * .48);
+      if (first) { x.moveTo(px, py); first = false; } else x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  x.fillStyle = 'rgba(125,147,169,0.9)'; x.font = '10px ui-monospace, Consolas, monospace';
+  x.fillText('4.0 s window', w - 82, h - 6); x.fillText('100 µV', left + 2, h - 6);
+  x.strokeStyle = 'rgba(125,147,169,0.7)'; x.beginPath(); x.moveTo(left + 52, h - 14); x.lineTo(left + 52, h - 14 - 55); x.stroke();
+}
+function drawPSD() {
+  const f = fit($('cv-psd')); if (!f) return; const { x, w, h } = f; x.clearRect(0, 0, w, h);
+  const comps = [[6, 1.6, Q.theta, '#fbbf24'], [10.2, 1.5, Q.alpha, '#4fe3ee'], [19, 3.5, Q.beta, '#5b9dff'], [35, 3, Q.gamma, '#c084fc']];
+  const mx = Math.max(...comps.map(c => c[2])) * 1.15, fmax = 45, pad = 16;
+  const grad = x.createLinearGradient(0, 0, w, 0); [['0', '#fbbf24'], ['.22', '#4fe3ee'], ['.5', '#5b9dff'], ['.8', '#c084fc']].forEach(([o, c]) => grad.addColorStop(+o, c));
+  x.beginPath(); x.moveTo(0, h - pad);
+  const ys = [];
+  for (let i = 0; i <= 160; i++) { const fr = i / 160 * fmax; let p = 1.5 + (6 / (fr + 1)); comps.forEach(([m, s, a]) => p += a * Math.exp(-Math.pow((fr - m) / s, 2))); const px = i / 160 * w, py = h - pad - (p / mx) * (h - pad - 6); ys.push([px, py]); x.lineTo(px, py); }
+  x.lineTo(w, h - pad); x.closePath(); x.fillStyle = 'rgba(79,227,238,0.10)'; x.fill();
+  x.beginPath(); ys.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.strokeStyle = grad; x.lineWidth = 2; x.stroke();
+  x.fillStyle = 'rgba(125,147,169,0.9)'; x.font = '9px ui-monospace, Consolas, monospace';
+  [0, 10, 20, 30, 40].forEach(fq => x.fillText(fq + ' Hz', fq / fmax * w + (fq === 0 ? 2 : -10), h - 3));
+}
+function drawStrip(id, buf, color, mode) {
+  const f = fit($(id)); if (!f) return; const { x, w, h } = f; x.clearRect(0, 0, w, h);
+  let mn = Infinity, mx = -Infinity; for (const v of buf) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  if (mode === 'fixed') { mn = -.35; mx = 1.15; } else if (mx - mn < .4) { const c = (mx + mn) / 2; mn = c - .2; mx = c + .2; }
+  x.strokeStyle = color; x.lineWidth = 1.6; x.lineJoin = 'round'; x.beginPath();
+  for (let i = 0; i < buf.length; i++) { const px = i / (buf.length - 1) * w, py = h - 5 - (buf[i] - mn) / (mx - mn) * (h - 10); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.stroke();
+}
+function drawLat() {
+  const f = fit($('cv-lat')); if (!f || latHist.length < 2) return; const { x, w, h } = f; x.clearRect(0, 0, w, h);
+  const mx = Math.max(...latHist, 1000) * 1.2; x.strokeStyle = '#4fe3ee'; x.lineWidth = 1.8; x.beginPath();
+  latHist.forEach((v, i) => { const px = i / 59 * w, py = h - 4 - v / mx * (h - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+  x.fillStyle = 'rgba(79,227,238,0.08)'; x.lineTo(latHist.length / 60 * w, h); x.lineTo(0, h); x.fill();
+}
 
-  // Draw EEG 4-band stack
-  const ce = document.getElementById('cv-eeg'), xe = ce.getContext('2d');
-  xe.clearRect(0, 0, ce.width, ce.height);
-  const labels = ['Alpha', 'Beta', 'Gamma', 'Theta'];
-  const cols = ['#5ce1e6', '#60a5fa', '#c084fc', '#fbbf24'];
-  for (let r = 0; r < 4; r++) {
-    const y0 = 18 + r * 30;
-    xe.fillStyle = '#94a3b8'; xe.font = '10px monospace'; xe.fillText(labels[r], 6, y0 + 3);
-    xe.strokeStyle = cols[r]; xe.lineWidth = 1.4; xe.beginPath();
-    eegBufs[r].forEach((v, i) => {
-      const x = 48 + (i / 159) * (ce.width - 54);
-      const y = y0 + v * 9;
-      if (i === 0) xe.moveTo(x, y); else xe.lineTo(x, y);
+/* =========================================================
+   DIGITAL TWIN HOLOGRAM
+   ========================================================= */
+const layers = { eeg: true, brain: true, heart: true, lungs: true, call: true };
+function drawHolo(canvasId, o) {
+  const f = fit($(canvasId)); if (!f) return; const { x, w, h } = f; x.clearRect(0, 0, w, h);
+  const t = performance.now() / 1000, cx = w / 2;
+  const brainY = o.sleep ? h * .28 : h * .145;
+  const col = o.brainRgb || (o.rem ? '244,63,94' : '79,227,238');
+  const pulse = .65 + .35 * Math.sin(t * 3.8);
+  const sc = h / 540;
+  x.save(); x.globalCompositeOperation = 'screen';
+  if (layers.brain) {
+    x.save(); x.translate(cx, brainY); x.scale(sc, sc);
+    const bg = x.createRadialGradient(0, 0, 6, 0, 0, 66);
+    bg.addColorStop(0, `rgba(${col},${.5 * pulse})`); bg.addColorStop(.6, `rgba(${col},.16)`); bg.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = bg; x.beginPath(); x.ellipse(0, 0, 60, 42, 0, 0, TAU); x.fill();
+    [-1, 1].forEach(sd => {
+      x.save(); x.translate(sd * 2, 0); x.scale(sd, 1);
+      x.strokeStyle = `rgba(${col},.78)`; x.fillStyle = `rgba(${col},.10)`; x.lineWidth = 1.3;
+      x.beginPath(); x.moveTo(2, -26); x.bezierCurveTo(28, -28, 44, -12, 42, 6); x.bezierCurveTo(40, 20, 22, 26, 4, 22); x.bezierCurveTo(1, 12, 1, -12, 2, -26); x.closePath(); x.fill(); x.stroke();
+      x.strokeStyle = 'rgba(186,230,253,.5)'; x.lineWidth = .9; x.beginPath();
+      x.moveTo(7, -15); x.quadraticCurveTo(22, -18, 30, -8); x.moveTo(8, -2); x.quadraticCurveTo(24, -5, 34, 4); x.moveTo(8, 10); x.quadraticCurveTo(20, 8, 27, 15); x.stroke();
+      x.restore();
     });
-    xe.stroke();
+    x.restore();
   }
-
-  drawSingleWave('cv-ecg', ecgBuf, '#5ce1e6', 22);
-  drawSingleWave('cv-resp', respBuf, '#60a5fa', 22);
-
-  // Subtle breathing/nodding + drowsy facial expression cross-fade & real-time blinks
-  const nowMs = performance.now();
-  const blinkIntervalMs = 60000 / Math.max(5, qnxData.blink || 15);
-  if (nowMs - lastBlinkAt > blinkIntervalMs) lastBlinkAt = nowMs;
-  const isBlinking = (nowMs - lastBlinkAt) < (qnxData.long_blink ? 550 : 200);
-
-  let drowsyOpacity = 0.0;
-  if (qnxData.state === 'ALERT_DROWSY') drowsyOpacity = 1.0;
-  else if (qnxData.state === 'CAUTION_DROWSY') drowsyOpacity = 0.65;
-  else if (qnxData.zD > 0.5) drowsyOpacity = Math.min(0.45, qnxData.zD * 0.25);
-  if (isBlinking) drowsyOpacity = Math.max(drowsyOpacity, 0.92);
-
-  const drowsyImg = document.getElementById('img-drowsy');
-  if (drowsyImg) drowsyImg.style.opacity = drowsyOpacity.toFixed(2);
-
-  const actor = document.getElementById('actor-flight');
-  const drowsyNod = qnxData.state === 'ALERT_DROWSY' ? 10 : qnxData.state === 'CAUTION_DROWSY' ? 5 : 0;
-  actor.style.transform = `translateY(${drowsyNod + resp * 2.5}px) scale(${1 + resp * 0.008})`;
-
-  const brainStateColor = (qnxData.state === 'ALERT_DROWSY') ? '248,113,113' :
-                          (qnxData.state === 'CAUTION_DROWSY' || qnxData.state === 'CAUTION_OVERLOADED') ? '251,191,36' : '92,225,230';
-  drawHologram('holo-flight', { hr: simHR, rr: simRR, apnea: false, sleep: false, rem: false, brainRgb: brainStateColor });
-
-  const sl = window._sleepState || { stage: 'N2', isApnea: false };
-  drawHologram('holo-sleep', { hr: 60, rr: 12, apnea: sl.isApnea, sleep: true, rem: sl.stage === 'REM' });
-  requestAnimationFrame(stepLiveWaves);
+  if (layers.eeg) {
+    x.save(); x.translate(cx, brainY); x.scale(sc, sc);
+    const nodes = [['Fp1', -19, 11, '#4fe3ee'], ['Fp2', 19, 11, '#34d399'], ['Fz', 0, -3, '#fbbf24'], ['Pz', 0, -21, '#c084fc']];
+    x.strokeStyle = 'rgba(79,227,238,.32)'; x.lineWidth = .9; x.beginPath(); x.moveTo(-19, 11); x.lineTo(0, -3); x.lineTo(19, 11); x.moveTo(0, -3); x.lineTo(0, -21); x.stroke();
+    nodes.forEach(([l, nx, ny, c], i) => {
+      const r = 3.2 + 1.2 * Math.sin(t * 4.5 + i * 1.4);
+      x.strokeStyle = c; x.lineWidth = 1.1; x.beginPath(); x.arc(nx, ny, r + 2.5, 0, TAU); x.stroke();
+      x.fillStyle = c; x.beginPath(); x.arc(nx, ny, 2.4, 0, TAU); x.fill();
+    });
+    x.globalCompositeOperation = 'source-over'; x.font = '700 8px ui-monospace, Consolas, monospace'; x.fillStyle = '#e6eef7';
+    nodes.forEach(([l, nx, ny]) => x.fillText(l, nx + (nx <= 0 && l !== 'Fz' && l !== 'Pz' ? -26 : 7), ny + 3));
+    x.restore();
+  }
+  x.globalCompositeOperation = 'screen';
+  const lungY = o.sleep ? h * .68 : h * .59;
+  if (layers.lungs) {
+    const bs = o.apnea ? .92 : 1 + .07 * Math.sin(t * (o.rr / 60) * TAU), lc = o.apnea ? '248,113,113' : '79,227,238';
+    x.strokeStyle = `rgba(${lc},.55)`; x.lineWidth = 1.5; x.beginPath();
+    x.moveTo(cx, lungY - 76 * sc); x.lineTo(cx, lungY - 36 * sc); x.moveTo(cx, lungY - 38 * sc); x.lineTo(cx - 24 * sc, lungY - 18 * sc); x.moveTo(cx, lungY - 38 * sc); x.lineTo(cx + 24 * sc, lungY - 18 * sc); x.stroke();
+    [-1, 1].forEach(sd => {
+      x.save(); x.translate(cx + sd * 40 * sc, lungY); x.scale(bs * sc, bs * sc);
+      const lg = x.createRadialGradient(0, 0, 5, 0, 0, 62); lg.addColorStop(0, `rgba(${lc},.42)`); lg.addColorStop(1, `rgba(${lc},0)`);
+      x.fillStyle = lg; x.beginPath(); x.ellipse(0, 0, 32, 54, sd * .14, 0, TAU); x.fill(); x.strokeStyle = `rgba(${lc},.7)`; x.lineWidth = 1.2; x.stroke(); x.restore();
+    });
+  }
+  if (layers.heart) {
+    const beat = Math.pow(Math.max(0, Math.sin(t * (o.hr / 60) * Math.PI)), 6), hs = 1 + .18 * beat;
+    x.save(); x.translate(cx + 10 * sc, lungY + 6 * sc); x.scale(hs * sc, hs * sc);
+    const hg = x.createRadialGradient(0, 0, 2, 0, 0, 24); hg.addColorStop(0, 'rgba(255,255,255,.95)'); hg.addColorStop(.45, o.hot ? 'rgba(248,113,113,.85)' : 'rgba(79,227,238,.82)'); hg.addColorStop(1, 'rgba(79,227,238,0)');
+    x.fillStyle = hg; x.beginPath(); x.arc(0, 0, 20, 0, TAU); x.fill(); x.restore();
+  }
+  x.restore();
+}
+function twinFrame() {
+  const active = activeTab === 'twin';
+  const drowsy = Q.state === 'ALERT_DROWSY', cd = Q.state === 'CAUTION_DROWSY';
+  const sinceBlink = eegT - blinkStart, isB = sinceBlink >= 0 && sinceBlink < (Q.long_blink ? .6 : .22);
+  let op = drowsy ? 1 : cd ? .65 : (Q.zD > .5 ? Math.min(.45, Q.zD * .25) : 0); if (isB) op = Math.max(op, .92);
+  $('img-drowsy').style.opacity = op.toFixed(2);
+  const rsp = Math.sin(TAU * respPh);
+  $('actor').style.transform = `translateY(${(drowsy ? 10 : cd ? 5 : 0) + rsp * 2.5}px) scale(${1 + rsp * .008})`;
+  if (active) {
+    const rgb = drowsy ? '248,113,113' : (cd || Q.state === 'CAUTION_OVERLOADED') ? '251,191,36' : '79,227,238';
+    drawHolo('holo', { hr: P.hr, rr: P.rr, apnea: false, sleep: false, brainRgb: rgb, hot: P.hr > 105 });
+    ['co-brain', 'co-heart', 'co-lung'].forEach(id => $(id).style.opacity = layers.call ? 1 : 0);
+  }
 }
 
-function drawSingleWave(id, buf, color, ampPx) {
-  const c = document.getElementById(id), ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
-  buf.forEach((v, i) => {
-    const x = (i / (buf.length - 1)) * c.width;
-    const y = c.height * 0.55 - v * ampPx;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+let lastF = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - lastF) / 1000); lastF = now;
+  stepWaves(dt);
+  if (activeTab === 'live') {
+    drawEEG(); drawPSD();
+    drawStrip('cv-ecg', strip.ecg, '#4fe3ee', 'fixed'); drawStrip('cv-ppg', strip.ppg, '#fb7185', 'fixed');
+    drawStrip('cv-resp', strip.resp, '#5b9dff', 'auto'); drawStrip('cv-eda', strip.eda, '#a78bfa', 'auto');
+  }
+  if (activeTab === 'qnx') drawLat();
+  twinFrame();
+  if (activeTab === 'sleep') sleepHolo();
+  requestAnimationFrame(frame);
 }
 
-// ================= SLEEP MONITOR (6-CH PSG + 5 REM CYCLES + APNEA) =================
+/* =========================================================
+   TABS / ROLE / LAYERS
+   ========================================================= */
+function setTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.addEventListener('keydown', e => { const k = { 1: 'live', 2: 'twin', 3: 'sleep', 4: 'qnx' }[e.key]; if (k && !e.target.matches('input,textarea')) setTab(k); });
+document.querySelectorAll('#role-seg button').forEach(b => b.onclick = () => {
+  role = b.dataset.role; document.querySelectorAll('#role-seg button').forEach(x => x.classList.toggle('on', x === b));
+  buildTiles(); logEvent(`Crew profile → ${role === 'pilot' ? 'PILOT (flight envelope)' : 'ASTRONAUT (spacecraft envelope)'}`, 0);
+});
+document.querySelectorAll('#layers .layer').forEach(b => b.onclick = () => { const k = b.dataset.l; layers[k] = !layers[k]; b.classList.toggle('on', layers[k]); });
+
+/* =========================================================
+   SLEEP & CIRCADIAN (simulated 6-ch PSG)
+   ========================================================= */
 let sleepSpeed = 6, sleepSimSec = 0, apneaTimer = 0;
-const hypnoHist = [];
-const psgBufs = Array.from({length: 6}, () => new Array(280).fill(0));
+const hypnoHist = [], psgBufs = Array.from({ length: 6 }, () => new Array(300).fill(0));
 const chLabels = ['F3-M2', 'F4-M1', 'C3-M2', 'C4-M1', 'O1-M2', 'O2-M1'];
-
 function triggerApnea() { apneaTimer = 10; }
-function softmax(scores) {
-  const m = Math.max(...scores);
-  const ex = scores.map(s => Math.exp(s - m));
-  const sum = ex.reduce((a, b) => a + b, 0);
-  return ex.map(e => e / sum);
-}
-
+function softmax(s) { const m = Math.max(...s), e = s.map(v => Math.exp(v - m)), sum = e.reduce((a, b) => a + b, 0); return e.map(v => v / sum); }
+let sleepStageNow = 'N2', sleepApneaNow = false;
 function stepSleep() {
-  sleepSimSec += 0.25 * sleepSpeed;
-  if (apneaTimer > 0) apneaTimer = Math.max(0, apneaTimer - 0.25);
-  const nightSec = sleepSimSec % 28800;
-  const cycleIdx = Math.floor(nightSec / 5400) + 1;
-  const phase = (nightSec % 5400) / 5400;
-  if (apneaTimer === 0 && Math.random() < 0.008) apneaTimer = 8;
-  const isApnea = apneaTimer > 0;
-
-  let delta = 1.0, theta = 1.0, alpha = 1.0, sigma = 0.5, remEye = 0.1;
-  if (nightSec < 300) alpha = 4.0;
-  else if (phase < 0.12) { theta = 3.2; alpha = 1.4; }
-  else if (phase < 0.45) { theta = 2.6; sigma = 3.5; delta = 1.5; }
-  else if (phase < 0.72) { delta = 5.0; theta = 1.8; }
-  else { theta = 2.8; remEye = 4.0; }
-
-  const probs = softmax([
-    alpha * 1.4 - delta * 0.8,
-    theta * 1.1 - delta * 0.4 - sigma * 0.5,
-    sigma * 1.4 + theta * 0.7 - delta * 0.2,
-    delta * 1.3 - remEye * 0.8,
-    remEye * 1.5 + theta * 0.8 - delta * 0.9
-  ]);
-  const names = ['W', 'N1', 'N2', 'N3', 'REM'];
-  const bestIdx = probs.indexOf(Math.max(...probs));
-  const stage = names[bestIdx];
-
+  sleepSimSec += .25 * sleepSpeed; if (apneaTimer > 0) apneaTimer = Math.max(0, apneaTimer - .25);
+  const night = sleepSimSec % 28800, cyc = Math.floor(night / 5400) + 1, ph = (night % 5400) / 5400;
+  if (apneaTimer === 0 && Math.random() < .008) apneaTimer = 8;
+  const apnea = apneaTimer > 0;
+  let delta = 1, theta = 1, alpha = 1, sigma = .5, rem = .1;
+  if (night < 300) alpha = 4; else if (ph < .12) { theta = 3.2; alpha = 1.4; } else if (ph < .45) { theta = 2.6; sigma = 3.5; delta = 1.5; } else if (ph < .72) { delta = 5; theta = 1.8; } else { theta = 2.8; rem = 4; }
+  const probs = softmax([alpha * 1.4 - delta * .8, theta * 1.1 - delta * .4 - sigma * .5, sigma * 1.4 + theta * .7 - delta * .2, delta * 1.3 - rem * .8, rem * 1.5 + theta * .8 - delta * .9]);
+  const names = ['W', 'N1', 'N2', 'N3', 'REM'], best = probs.indexOf(Math.max(...probs)), stage = names[best];
   const t = performance.now() / 1000;
-  for (let c = 0; c < 6; c++) {
-    const val = delta * 8 * Math.sin(t * 9 + c) + theta * 5 * Math.sin(t * 28 + c) + (Math.random() - 0.5) * 6;
-    psgBufs[c].push(val); if (psgBufs[c].length > 280) psgBufs[c].shift();
+  for (let c = 0; c < 6; c++) { psgBufs[c].push(delta * 8 * Math.sin(t * 9 + c) + theta * 5 * Math.sin(t * 28 + c) + (Math.random() - .5) * 6); psgBufs[c].shift(); }
+  const mins = Math.floor(night / 60);
+  $('sl-clock').textContent = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  $('sl-stage').textContent = stage; $('sl-stage2').textContent = stage; $('sl-cycle').textContent = `CYCLE ${cyc}/5`;
+  const ab = $('sl-apnea-box');
+  ab.textContent = apnea ? 'Apnea detected · SpO₂ 88% (dip)' : 'Apnea clear · SpO₂ 98%';
+  ab.style.color = apnea ? '#fecaca' : '#a7f3d0'; ab.style.borderColor = apnea ? 'rgba(248,113,113,.6)' : 'rgba(52,211,153,.4)'; ab.style.background = apnea ? 'rgba(248,113,113,.12)' : 'rgba(52,211,153,.08)';
+  names.forEach((n, i) => { const p = Math.round(probs[i] * 100); $('p-' + n).style.width = p + '%'; $('p-' + n + '-t').textContent = p + '%'; });
+  if (!hypnoHist.length || hypnoHist[hypnoHist.length - 1].k !== Math.floor(night / 120)) { hypnoHist.push({ k: Math.floor(night / 120), s: best, a: apnea }); if (hypnoHist.length > 240) hypnoHist.shift(); }
+  sleepStageNow = stage; sleepApneaNow = apnea;
+  if (activeTab !== 'sleep') return;
+  let f = fit($('psg-canvas'));
+  if (f) {
+    const { x, w, h } = f; x.clearRect(0, 0, w, h); const rh = h / 6;
+    for (let c = 0; c < 6; c++) {
+      const y0 = rh * (c + .5); x.fillStyle = '#7d93a9'; x.font = '700 10px ui-monospace, Consolas, monospace'; x.fillText(chLabels[c], 8, y0 + 4);
+      x.strokeStyle = c < 2 ? '#4fe3ee' : c < 4 ? '#34d399' : '#a78bfa'; x.lineWidth = 1.2; x.beginPath();
+      psgBufs[c].forEach((v, i) => { const px = 62 + i / 299 * (w - 70), py = clamp(y0 + v * .45, y0 - rh / 2, y0 + rh / 2); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+    }
   }
-
-  const mins = Math.floor(nightSec / 60);
-  document.getElementById('sl-clock').textContent =
-    `${String(Math.floor(mins / 60)).padStart(2,'0')}:${String(mins % 60).padStart(2,'0')}`;
-  document.getElementById('sl-stage').textContent = stage;
-  document.getElementById('sl-cycle').textContent = `CYCLE ${cycleIdx}/5`;
-
-  const ab = document.getElementById('sl-apnea-box');
-  if (isApnea) {
-    ab.textContent = 'APNEA DETECTED · SpO2 88% (DIP)';
-    ab.style.borderColor = 'var(--alert)'; ab.style.color = '#fecaca';
-  } else {
-    ab.textContent = 'APNEA: CLEAR · SpO2 98%';
-    ab.style.borderColor = 'rgba(52,211,153,0.45)'; ab.style.color = '#a7f3d0';
+  f = fit($('hypno-canvas'));
+  if (f) {
+    const { x, w, h } = f; x.clearRect(0, 0, w, h); const lb = ['W', 'REM', 'N1', 'N2', 'N3'], my = i => [0, 4, 1, 2, 3][i];
+    lb.forEach((l, i) => { const y = 14 + i / 4 * (h - 28); x.fillStyle = '#64748b'; x.font = '10px ui-monospace, Consolas, monospace'; x.fillText(l, 6, y + 3); x.strokeStyle = 'rgba(120,170,220,.12)'; x.beginPath(); x.moveTo(38, y); x.lineTo(w, y); x.stroke(); });
+    if (hypnoHist.length > 1) {
+      x.strokeStyle = '#4fe3ee'; x.lineWidth = 2; x.beginPath();
+      hypnoHist.forEach((p, i) => { const px = 42 + i / (hypnoHist.length - 1) * (w - 52), py = 14 + my(p.s) / 4 * (h - 28); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+      hypnoHist.forEach((p, i) => { if (p.a) { x.fillStyle = '#f87171'; x.fillRect(42 + i / (hypnoHist.length - 1) * (w - 52) - 2, 3, 4, 8); } });
+    }
   }
-
-  names.forEach((nm, i) => {
-    const pct = Math.round(probs[i] * 100);
-    document.getElementById('p-' + nm).style.width = pct + '%';
-    document.getElementById('p-' + nm + '-t').textContent = pct + '%';
-  });
-
-  if (hypnoHist.length === 0 || hypnoHist[hypnoHist.length - 1].sec !== Math.floor(nightSec / 120)) {
-    hypnoHist.push({ sec: Math.floor(nightSec / 120), stageIdx: bestIdx, apnea: isApnea });
-    if (hypnoHist.length > 240) hypnoHist.shift();
-  }
-
-  // Draw 6-ch PSG
-  const cp = document.getElementById('psg-canvas'), xp = cp.getContext('2d');
-  xp.clearRect(0, 0, cp.width, cp.height);
-  const rowH = cp.height / 6;
-  for (let ch = 0; ch < 6; ch++) {
-    const y0 = rowH * (ch + 0.5);
-    xp.fillStyle = '#94a3b8'; xp.font = '11px monospace'; xp.fillText(chLabels[ch], 8, y0 - 10);
-    xp.strokeStyle = ch < 2 ? '#5ce1e6' : ch < 4 ? '#34d399' : '#a78bfa';
-    xp.lineWidth = 1.3; xp.beginPath();
-    psgBufs[ch].forEach((v, i) => {
-      const x = 60 + (i / 279) * (cp.width - 70);
-      const y = y0 + v * 0.42;
-      if (i === 0) xp.moveTo(x, y); else xp.lineTo(x, y);
-    });
-    xp.stroke();
-  }
-
-  // Draw Hypnogram
-  const ch = document.getElementById('hypno-canvas'), xh = ch.getContext('2d');
-  xh.clearRect(0, 0, ch.width, ch.height);
-  const lbls = ['W', 'REM', 'N1', 'N2', 'N3'];
-  const mapY = sIdx => [0, 4, 1, 2, 3][sIdx];
-  lbls.forEach((lbl, i) => {
-    const y = 14 + (i / 4) * (ch.height - 28);
-    xh.fillStyle = '#64748b'; xh.font = '10px monospace'; xh.fillText(lbl, 6, y + 3);
-    xh.strokeStyle = '#1e293b'; xh.beginPath(); xh.moveTo(36, y); xh.lineTo(ch.width, y); xh.stroke();
-  });
-  if (hypnoHist.length >= 2) {
-    xh.strokeStyle = '#5ce1e6'; xh.lineWidth = 2; xh.beginPath();
-    hypnoHist.forEach((pt, i) => {
-      const x = 40 + (i / Math.max(1, hypnoHist.length - 1)) * (ch.width - 50);
-      const y = 14 + (mapY(pt.stageIdx) / 4) * (ch.height - 28);
-      if (i === 0) xh.moveTo(x, y); else xh.lineTo(x, y);
-    });
-    xh.stroke();
-    hypnoHist.forEach((pt, i) => {
-      if (pt.apnea) {
-        const x = 40 + (i / Math.max(1, hypnoHist.length - 1)) * (ch.width - 50);
-        xh.fillStyle = '#f87171'; xh.fillRect(x - 2, 4, 4, 8);
-      }
-    });
-  }
-  window._sleepState = { stage, isApnea };
 }
-
+function sleepHolo() { drawHolo('holo-sleep', { hr: 58, rr: 12, apnea: sleepApneaNow, sleep: true, rem: sleepStageNow === 'REM' }); }
 setInterval(stepSleep, 250);
-requestAnimationFrame(stepLiveWaves);
+
+/* ---------- boot ---------- */
+buildTiles();
+logEvent('CrewTwin HUD online — waiting for QNX telemetry (demo data after 4 s)', 0);
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>

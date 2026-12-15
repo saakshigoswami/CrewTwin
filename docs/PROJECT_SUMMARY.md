@@ -62,7 +62,7 @@ Zero dynamic allocation in the processing path; zero QNX headers so `gcc` on Win
 - **`qnx/run/` & `tools/deploy.ps1`**: `start.sh`, `stop.sh`, `demo_kill_dsp.sh`, and Windows deployment script.
 
 ### D. Tools & Live Aerospace Digital Twin Web HUD
-- **`tools/ui_dashboard.py` & `tools/dashboard.html`**:
+- **`tools/ui_dashboard.py` & `tools/dashboard.html`** (redesigned: 4 tabs — Live Physiology, Digital Twin, Sleep & Circadian, QNX Platform; Pilot/Astronaut profile toggle; readiness fusion; demo-data fallback when QNX is offline):
   - **Tab 1 — Flight Monitor (QNX 8.0 Live):** 3-column aerospace HUD receiving real-time JSON over UDP `5006` from QNX `ui`. Features photorealistic pilot portraits ([tools/pilot_flight.jpg](pilot_flight.jpg) & [tools/pilot_drowsy.jpg](pilot_drowsy.jpg)) with live QNX-driven drowsy cross-fading and blinks, anatomical glowing Brain + 10–20 EEG montage (`Fp1`, `Fp2`, `Fz`, `Pz`), beating Heart, breathing Lungs, live 4-band EEG stack (`Alpha`, `Beta`, `Gamma`, `Theta`), simulated multimodal Autonomic/Safety panels, and mission timeline.
   - **Tab 2 — Sleep Monitor (6-Ch PSG):** Real-time 6-channel sleep EEG (`F3-M2`, `F4-M1`, `C3-M2`, `C4-M1`, `O1-M2`, `O2-M1`), probabilistic softmax sleep staging (`W`, `N1`, `N2`, `N3`, `REM`) across 5 REM cycles, sleeping pilot twin ([tools/pilot_sleep.jpg](pilot_sleep.jpg)), and simulated Apnea detection + manual trigger.
 - **`tools/edf_to_csv.py`**: Pure-Python `.edf` to `250 Hz` CrewTwin CSV converter (for Axxonet BESS `.edf` exports).
