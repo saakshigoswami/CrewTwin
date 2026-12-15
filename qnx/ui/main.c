@@ -142,11 +142,13 @@ int main(int argc, char **argv)
                 int n = snprintf(
                     json, sizeof(json),
                     "{\"type\":\"state\",\"state\":\"%s\",\"t\":%.2f,\"conf\":%.3f,"
-                    "\"D\":%.4f,\"L\":%.4f,\"E\":%.4f,\"zD\":%.3f,\"zL\":%.3f,\"zE\":%.3f,"
+                    "\"D\":%.4f,\"L\":%.4f,\"E\":%.4f,\"theta\":%.3f,\"alpha\":%.3f,"
+                    "\"beta\":%.3f,\"gamma\":%.3f,\"zD\":%.3f,\"zL\":%.3f,\"zE\":%.3f,"
                     "\"blink\":%.2f,\"long_blink\":%u,\"poor\":%u,\"line_noise\":%.4f,"
                     "\"hf_noise\":%.4f,\"lat_us\":%llu,\"drops\":%u}",
                     state_name(st), s.timestamp_s, s.confidence,
-                    s.D, s.L, s.E, s.z_D, s.z_L, s.z_E,
+                    s.D, s.L, s.E, s.theta_mean, s.alpha_mean, s.beta_mean, s.gamma_mean,
+                    s.z_D, s.z_L, s.z_E,
                     s.blink_rate_per_min, (unsigned)s.long_blink_flag,
                     (unsigned)s.signal_poor, s.line_noise_ratio, s.hf_noise_ratio,
                     (unsigned long long)s.hop_latency_us, s.drop_count

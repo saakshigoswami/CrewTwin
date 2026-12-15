@@ -111,6 +111,7 @@ int main(int argc, char **argv)
         memcpy(feat.theta, buf.feat.theta, sizeof(feat.theta));
         memcpy(feat.alpha, buf.feat.alpha, sizeof(feat.alpha));
         memcpy(feat.beta,  buf.feat.beta,  sizeof(feat.beta));
+        memcpy(feat.gamma, buf.feat.gamma, sizeof(feat.gamma));
         feat.blink_count = buf.feat.blink_count;
         feat.blink_rate_per_min = buf.feat.blink_rate_per_min;
         feat.last_blink_duration_ms = buf.feat.last_blink_duration_ms;
@@ -138,6 +139,10 @@ int main(int argc, char **argv)
         smsg.D = out.D;
         smsg.L = out.L;
         smsg.E = out.E;
+        smsg.theta_mean = 0.5f * (feat.theta[2] + feat.theta[3]);
+        smsg.alpha_mean = 0.5f * (feat.alpha[2] + feat.alpha[3]);
+        smsg.beta_mean  = 0.5f * (feat.beta[2]  + feat.beta[3]);
+        smsg.gamma_mean = 0.5f * (feat.gamma[2] + feat.gamma[3]);
         smsg.z_D = out.z_D;
         smsg.z_L = out.z_L;
         smsg.z_E = out.z_E;

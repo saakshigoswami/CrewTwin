@@ -113,6 +113,7 @@ typedef struct crewt_ipc_features_msg {
     float    theta[CREWTWIN_IPC_CHANNELS];
     float    alpha[CREWTWIN_IPC_CHANNELS];
     float    beta[CREWTWIN_IPC_CHANNELS];
+    float    gamma[CREWTWIN_IPC_CHANNELS];
     uint32_t blink_count;
     float    blink_rate_per_min;
     float    last_blink_duration_ms;
@@ -138,6 +139,10 @@ typedef struct crewt_ipc_state_msg {
     float    D;
     float    L;
     float    E;
+    float    theta_mean;
+    float    alpha_mean;
+    float    beta_mean;
+    float    gamma_mean;
     float    z_D;
     float    z_L;
     float    z_E;

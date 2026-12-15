@@ -121,6 +121,7 @@ int main(int argc, char **argv)
             memcpy(fmsg.theta, feat.theta, sizeof(fmsg.theta));
             memcpy(fmsg.alpha, feat.alpha, sizeof(fmsg.alpha));
             memcpy(fmsg.beta,  feat.beta,  sizeof(fmsg.beta));
+            memcpy(fmsg.gamma, feat.gamma, sizeof(fmsg.gamma));
             fmsg.blink_count = feat.blink_count;
             fmsg.blink_rate_per_min = feat.blink_rate_per_min;
             fmsg.last_blink_duration_ms = feat.last_blink_duration_ms;

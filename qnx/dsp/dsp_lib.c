@@ -394,6 +394,7 @@ static void compute_hop_features(dsp_ctx_t *ctx, dsp_features_t *out)
         out->theta[ch] = sum_psd_band(psd, ctx->fft_size, (float)ctx->sample_rate_hz, 4.0f, 8.0f);
         out->alpha[ch] = sum_psd_band(psd, ctx->fft_size, (float)ctx->sample_rate_hz, 8.0f, 12.0f);
         out->beta[ch]  = sum_psd_band(psd, ctx->fft_size, (float)ctx->sample_rate_hz, 13.0f, 30.0f);
+        out->gamma[ch] = sum_psd_band(psd, ctx->fft_size, (float)ctx->sample_rate_hz, 30.0f, 40.0f);
 
         /* 2. Signal quality on raw signal */
         extract_ordered_window(ctx->raw_ring[ch], ctx->ring_pos, ctx->win_samples, linear);

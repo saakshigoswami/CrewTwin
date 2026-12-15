@@ -42,6 +42,7 @@ typedef struct dsp_features {
     float theta[DSP_MAX_CHANNELS];
     float alpha[DSP_MAX_CHANNELS];
     float beta[DSP_MAX_CHANNELS];
+    float gamma[DSP_MAX_CHANNELS];
 
     /* Blink features from Fp1 / Fp2 */
     uint32_t blink_count;
