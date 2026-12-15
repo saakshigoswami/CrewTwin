@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /* Default stream configuration */
-#define CREWTWIN_DEFAULT_CHANNELS        4U
+#define CREWTWIN_DEFAULT_CHANNELS        6U
 #define CREWTWIN_DEFAULT_SAMPLE_RATE_HZ  250U
 #define CREWTWIN_DEFAULT_SAMPLES_PER_PKT 25U
 
@@ -16,7 +16,7 @@ extern "C" {
 #define CREWTWIN_MAX_CHANNELS            16U
 #define CREWTWIN_MAX_SAMPLES_PER_PKT     256U
 #define CREWTWIN_MAX_HOP_SAMPLES         500U
-#define CREWTWIN_IPC_CHANNELS            4U
+#define CREWTWIN_IPC_CHANNELS            6U
 
 /* Packed header wire size: 4 + 8 + 1 + 2 + 2 = 17 bytes */
 #define CREWTWIN_PACKET_HEADER_SIZE      17U
@@ -49,7 +49,9 @@ enum crewt_channel_index {
     CREWT_CH_FP1 = 0,
     CREWT_CH_FP2 = 1,
     CREWT_CH_FZ  = 2,
-    CREWT_CH_PZ  = 3
+    CREWT_CH_PZ  = 3,
+    CREWT_CH_O1  = 4, /* occipital: strongest posterior alpha (eyes-closed) */
+    CREWT_CH_O2  = 5
 };
 
 /*
@@ -58,7 +60,7 @@ enum crewt_channel_index {
  * Offset  Size  Field
  *   0       4   sequence            Monotonic packet sequence number (starts at 0)
  *   4       8   timestamp_us        Timestamp of sample 0 in microseconds
- *  12       1   channel_count       Number of channels (default 4: Fp1, Fp2, Fz, Pz)
+ *  12       1   channel_count       Number of channels (default 6: Fp1, Fp2, Fz, Pz, O1, O2)
  *  13       2   sample_rate_hz      Sampling rate in Hz (default 250)
  *  15       2   samples_per_packet  Number of multi-channel samples (default 25)
  */

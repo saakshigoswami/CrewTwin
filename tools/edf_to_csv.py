@@ -1,4 +1,4 @@
-"""Convert a standard EDF/EDF+ EEG file into CrewTwin replay CSV (timestamp_s,Fp1,Fp2,Fz,Pz)."""
+"""Convert a standard EDF/EDF+ EEG file into CrewTwin replay CSV (timestamp_s,Fp1,Fp2,Fz,Pz,O1,O2)."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ def convert_edf_to_csv(
             if idx is None:
                 raise ValueError(
                     f"Channel '{ch}' not found in EDF labels {labels}. "
-                    "Re-run with --list-channels and pass --channels <ch1,ch2,ch3,ch4>."
+                    "Re-run with --list-channels and pass --channels <Fp1,Fp2,Fz,Pz,O1,O2 in order>."
                 )
             selected_indices.append(idx)
 
@@ -147,7 +147,9 @@ def convert_edf_to_csv(
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with csv_path.open("w", newline="", encoding="utf-8") as out_fh:
         writer = csv.writer(out_fh)
-        writer.writerow(["timestamp_s", "Fp1", "Fp2", "Fz", "Pz"])
+        # Output columns follow the CrewTwin stream order regardless of the EDF label spelling.
+        canonical = ["Fp1", "Fp2", "Fz", "Pz", "O1", "O2"]
+        writer.writerow(["timestamp_s", *(canonical[c] if c < len(canonical) else f"CH{c + 1}" for c in range(len(channels)))])
         for i in range(n_samples):
             t_s = i / float(target_rate_hz)
             writer.writerow([f"{t_s:.6f}", *(f"{resampled[c][i]:.4f}" for c in range(len(channels)))])
@@ -165,8 +167,8 @@ def main() -> int:
     parser.add_argument("--out", default="data/axxonet_session.csv", help="Output CSV path")
     parser.add_argument(
         "--channels",
-        default="Fp1,Fp2,Fz,Pz",
-        help="Comma-separated 4 channel names to extract (default: Fp1,Fp2,Fz,Pz)",
+        default="Fp1,Fp2,Fz,Pz,O1,O2",
+        help="Comma-separated channel names to extract, in CrewTwin order (default: Fp1,Fp2,Fz,Pz,O1,O2)",
     )
     parser.add_argument("--rate", type=int, default=250, help="Target sample rate Hz (default: 250)")
     parser.add_argument(
@@ -182,7 +184,7 @@ def main() -> int:
             csv_path=Path(args.out),
             channels=[c.strip() for c in args.channels.split(",") if c.strip()],
             target_rate_hz=args.rate,
-            list_only=args.list_only,
+            list_only=args.list_channels,
         )
     except Exception as exc:
         print(f"[edf_to_csv] error: {exc}", file=sys.stderr)

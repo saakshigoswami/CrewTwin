@@ -11,6 +11,10 @@
 extern "C" {
 #endif
 
+/* Channel positions (order of the stream): Fp1, Fp2, Fz, Pz, O1, O2 */
+#define CREWT_OCC_O1_IDX 4U
+#define CREWT_OCC_O2_IDX 5U
+
 typedef enum crewt_state {
     CREWT_STATE_CALIBRATING = 0,
     CREWT_STATE_OK = 1,
@@ -68,6 +72,14 @@ typedef struct crewt_state_out {
     float         hf_noise_ratio;
     float         blink_rate_per_min;
     bool          long_blink_flag;
+
+    /* Band-power summaries for the UI. alpha_mean is posterior alpha: the mean of the
+     * occipital channels O1/O2 when the stream has >= 6 channels, otherwise Pz. */
+    float         theta_mean;
+    float         alpha_mean;
+    float         beta_mean;
+    float         gamma_mean;
+    bool          occipital_alpha;
 } crewt_state_out_t;
 
 typedef struct crewt_state_ctx {

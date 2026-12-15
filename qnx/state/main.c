@@ -139,10 +139,10 @@ int main(int argc, char **argv)
         smsg.D = out.D;
         smsg.L = out.L;
         smsg.E = out.E;
-        smsg.theta_mean = 0.5f * (feat.theta[2] + feat.theta[3]);
-        smsg.alpha_mean = 0.5f * (feat.alpha[2] + feat.alpha[3]);
-        smsg.beta_mean  = 0.5f * (feat.beta[2]  + feat.beta[3]);
-        smsg.gamma_mean = 0.5f * (feat.gamma[2] + feat.gamma[3]);
+        smsg.theta_mean = out.theta_mean;
+        smsg.alpha_mean = out.alpha_mean; /* occipital (O1/O2) alpha when available */
+        smsg.beta_mean  = out.beta_mean;
+        smsg.gamma_mean = out.gamma_mean;
         smsg.z_D = out.z_D;
         smsg.z_L = out.z_L;
         smsg.z_E = out.z_E;

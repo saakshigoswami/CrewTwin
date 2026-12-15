@@ -6,7 +6,7 @@ Long-duration spaceflight and high-tempo aviation missions expose astronauts and
 
 ## What It Does
 
-CrewTwin is a research prototype that monitors four-channel scalp EEG (`Fp1`, `Fp2`, `Fz`, `Pz` with mastoid reference and `Fpz` ground) in real time. An EEG amplifier (or a configurable synthetic/CSV replay source during development) connects through a host-side Python bridge that streams packed UDP packets to a QNX 8.0 target. All signal processing, state estimation, and fault supervision run on QNX 8.0.
+CrewTwin is a research prototype that monitors six-channel scalp EEG (`Fp1`, `Fp2`, `Fz`, `Pz`, plus occipital `O1`, `O2` for posterior alpha, with mastoid reference and `Fpz` ground) in real time. An EEG amplifier (or a configurable synthetic/CSV replay source during development) connects through a host-side Python bridge that streams packed UDP packets to a QNX 8.0 target. All signal processing, state estimation, and fault supervision run on QNX 8.0.
 
 Each second (over a 2-second Hann-windowed FFT hop), CrewTwin computes three published research proxies:
 - **Drowsiness ratio:** `D = (theta + alpha) / beta`

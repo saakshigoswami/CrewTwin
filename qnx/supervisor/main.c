@@ -143,6 +143,9 @@ int main(int argc, char **argv)
     signal(SIGTERM, on_sig);
 
 #ifdef __QNX__
+    /* The supervisor must outrank every monitored stage (acq is 50) and any best-effort load,
+     * otherwise CPU contention delays heartbeat handling and it restarts healthy children. */
+    crewt_set_realtime_prio(60, no_rt);
     name_attach_t *attach = name_attach(NULL, CREWTWIN_NAME_SUP, 0);
     if (!attach) {
         perror("[supervisor] name_attach");

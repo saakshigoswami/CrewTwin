@@ -1,4 +1,4 @@
-"""Configurable synthetic 4-channel scalp EEG scenario generator."""
+"""Configurable synthetic 6-channel scalp EEG scenario generator (Fp1, Fp2, Fz, Pz, O1, O2)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any, Iterator
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "sample_rate_hz": 250,
-    "channel_names": ["Fp1", "Fp2", "Fz", "Pz"],
+    "channel_names": ["Fp1", "Fp2", "Fz", "Pz", "O1", "O2"],
     "theta_hz": 6.0,
     "alpha_hz": 10.0,
     "beta_hz": 20.0,
@@ -23,7 +23,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "Fp2": 1.0,
         "Fz": 0.15,
         "Pz": 0.0,
+        "O1": 0.0,
+        "O2": 0.0,
     },
+    # Posterior dominant rhythm is strongest over the occipital cortex (O1/O2).
+    "alpha_gain": {"O1": 1.5, "O2": 1.5},
     "seed": 42,
     "loop": False,
     "phases": [
@@ -46,8 +50,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         {
             "name": "workload",
             "duration_s": 60.0,
-            "theta_uv": {"Fp1": 6.0, "Fp2": 6.0, "Fz": 24.0, "Pz": 5.0},
-            "alpha_uv": {"Fp1": 8.0, "Fp2": 8.0, "Fz": 8.0, "Pz": 4.0},
+            "theta_uv": {"Fp1": 6.0, "Fp2": 6.0, "Fz": 24.0, "Pz": 5.0, "O1": 5.0, "O2": 5.0},
+            "alpha_uv": {"Fp1": 8.0, "Fp2": 8.0, "Fz": 8.0, "Pz": 4.0, "O1": 3.0, "O2": 3.0},
             "beta_uv": 16.0,
             "blink_duration_s": 0.25,
         },
@@ -176,6 +180,7 @@ class SyntheticEEGGenerator:
         mains_amp = float(self.config["mains_amplitude_uv"])
         noise_std = float(self.config["noise_std_uv"])
         blink_weights = self.config["blink_channel_weights"]
+        alpha_gain = self.config.get("alpha_gain", {})
 
         blink_val = self._blink_deflection(t_mod)
         mains_val = mains_amp * math.sin(2.0 * math.pi * mains_hz * t_s)
@@ -184,7 +189,7 @@ class SyntheticEEGGenerator:
         for ch_idx, ch_name in enumerate(self.channel_names):
             phi = self._ch_phase_offsets[ch_idx]
             theta_amp = _channel_amp(phase["theta_uv"], ch_name)
-            alpha_amp = _channel_amp(phase["alpha_uv"], ch_name)
+            alpha_amp = _channel_amp(phase["alpha_uv"], ch_name) * float(alpha_gain.get(ch_name, 1.0))
             beta_amp = _channel_amp(phase["beta_uv"], ch_name)
 
             theta_sig = theta_amp * math.sin(2.0 * math.pi * theta_hz * t_s + phi)

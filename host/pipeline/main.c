@@ -43,6 +43,26 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    char line[512];
+    /* Header row: "timestamp_s,ch1,ch2,..." — use it to size the channel count. A 4-column
+     * (Fp1,Fp2,Fz,Pz) file is still accepted; the pipeline then falls back to Pz for alpha. */
+    if (fgets(line, sizeof(line), in) == NULL) {
+        fprintf(stderr, "[host_pipeline] error: empty CSV\n");
+        fclose(in);
+        return 1;
+    }
+    uint32_t file_channels = 0U;
+    for (const char *p = line; *p; ++p) {
+        if (*p == ',') {
+            file_channels++;
+        }
+    }
+    if (file_channels >= 1U && file_channels < cfg.channel_count) {
+        fprintf(stderr, "[host_pipeline] note: CSV has %u channels (config %u); using %u\n",
+                file_channels, cfg.channel_count, file_channels);
+        cfg.channel_count = file_channels;
+    }
+
     FILE *flight_fp = log_path ? state_flight_log_open(log_path) : NULL;
 
     dsp_ctx_t dsp;
@@ -56,15 +76,6 @@ int main(int argc, char **argv)
     crewt_state_ctx_t state_ctx;
     state_init(&state_ctx, &cfg);
 
-    char line[512];
-    /* Skip header row */
-    if (fgets(line, sizeof(line), in) == NULL) {
-        fprintf(stderr, "[host_pipeline] error: empty CSV\n");
-        fclose(in);
-        state_flight_log_close(flight_fp);
-        return 1;
-    }
-
     dsp_features_t feat;
     crewt_state_out_t out;
     uint64_t sample_count = 0;
@@ -72,7 +83,7 @@ int main(int argc, char **argv)
     while (fgets(line, sizeof(line), in) != NULL) {
         double ts = 0.0;
         float ch[DSP_MAX_CHANNELS] = {0};
-        int n = sscanf(line, "%lf,%f,%f,%f,%f", &ts, &ch[0], &ch[1], &ch[2], &ch[3]);
+        int n = sscanf(line, "%lf,%f,%f,%f,%f,%f,%f", &ts, &ch[0], &ch[1], &ch[2], &ch[3], &ch[4], &ch[5]);
         if (n < 2) {
             continue;
         }

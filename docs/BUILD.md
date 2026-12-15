@@ -66,5 +66,5 @@ cd /tmp/crewtwin
 On the Windows host:
 
 ```powershell
-py -m bridge.bridge --source synthetic --host <VM_IP> --port 5005 --rate 250 --channels 4
+py -m bridge.bridge --source synthetic --host <VM_IP> --port 5005 --rate 250 --channels 6
 ```

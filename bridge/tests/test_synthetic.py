@@ -46,7 +46,8 @@ def test_synthetic_sample_count_and_rate() -> None:
     samples = gen.generate_all()
     expected_count = int(round(4 * phase_dur_s * rate_hz))
     assert len(samples) == expected_count
-    assert gen.channel_count == 4
+    assert gen.channel_count == 6
+    assert gen.channel_names[-2:] == ["O1", "O2"]
 
     # Verify timestamps match requested sample rate
     dt = samples[1][0] - samples[0][0]
@@ -113,3 +114,30 @@ def test_replay_source_and_amplifier_placeholder(tmp_path: Path) -> None:
 
     with pytest.raises(NotImplementedError):
         AmplifierSource()
+
+
+def test_occipital_channels_carry_strongest_alpha() -> None:
+    """O1/O2 (indices 4, 5) must show the posterior dominant rhythm: alpha above Pz, and
+    a clear eyes-closed increase and workload decrease."""
+    rate_hz = 250
+    phase_dur_s = 5.0
+    cfg = _short_phase_config(duration_s=phase_dur_s, rate_hz=rate_hz)
+    gen = SyntheticEEGGenerator(config=cfg)
+    assert gen.channel_names == ["Fp1", "Fp2", "Fz", "Pz", "O1", "O2"]
+    samples = gen.generate_all()
+    n = int(round(phase_dur_s * rate_hz))
+
+    def alpha(phase_idx: int, ch_idx: int) -> float:
+        series = [row[1][ch_idx] for row in samples[phase_idx * n : (phase_idx + 1) * n]]
+        return _band_power_goertzel(series, rate_hz, 10.0)
+
+    for occ in (4, 5):
+        assert alpha(0, occ) > alpha(0, 3) * 1.5          # baseline: occipital alpha > Pz
+        assert alpha(1, occ) > alpha(0, occ) * 3.0        # eyes closed: strong rise
+        assert alpha(2, occ) < alpha(0, occ) * 0.5        # workload: suppression
+
+
+def test_four_channel_stream_still_supported() -> None:
+    gen = SyntheticEEGGenerator(config=_short_phase_config(1.0, 100), channel_count=4)
+    assert gen.channel_names == ["Fp1", "Fp2", "Fz", "Pz"]
+    assert len(gen.generate_all()[0][1]) == 4

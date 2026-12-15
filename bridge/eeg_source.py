@@ -67,7 +67,7 @@ class SyntheticSource(EEGSource):
 
 
 class ReplaySource(EEGSource):
-    """EEG source that replays samples from a CSV file (timestamp_s, Fp1, Fp2, Fz, Pz)."""
+    """EEG source that replays samples from a CSV file (timestamp_s, Fp1, Fp2, Fz, Pz[, O1, O2])."""
 
     def __init__(
         self,
@@ -98,10 +98,16 @@ class ReplaySource(EEGSource):
             available_channels = [
                 col.strip() for col in reader.fieldnames if col.strip() != "timestamp_s"
             ]
+            if not available_channels:
+                raise ValueError(f"Replay CSV has no channel columns: {self.csv_path}")
             if len(available_channels) < channel_count:
-                raise ValueError(
-                    f"Replay CSV has {len(available_channels)} channels, "
-                    f"but {channel_count} were requested"
+                # Legacy 4-channel recordings (no O1/O2) still replay; the receiver's
+                # channel_count in config/crewtwin.conf must then be set to match.
+                print(
+                    f"[replay] note: CSV has {len(available_channels)} channels "
+                    f"(requested {channel_count}); streaming {len(available_channels)}. "
+                    f"Set channel_count={len(available_channels)} in config/crewtwin.conf.",
+                    flush=True,
                 )
             self._channel_names = available_channels[:channel_count]
 

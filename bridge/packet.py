@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import struct
 from typing import Iterable, Sequence
 
-DEFAULT_CHANNELS = ("Fp1", "Fp2", "Fz", "Pz")
-DEFAULT_CHANNEL_COUNT = 4
+DEFAULT_CHANNELS = ("Fp1", "Fp2", "Fz", "Pz", "O1", "O2")
+DEFAULT_CHANNEL_COUNT = 6
 DEFAULT_SAMPLE_RATE_HZ = 250
 DEFAULT_SAMPLES_PER_PACKET = 25
 

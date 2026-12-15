@@ -215,9 +215,75 @@ static void test_state_machine_and_hysteresis(void)
     printf("  [PASS] test_state_machine_and_hysteresis\n");
 }
 
+static void test_occipital_alpha_dsp(void)
+{
+    /* 10 Hz posterior rhythm present only on O1/O2: alpha must show up on channels 4 and 5. */
+    dsp_ctx_t ctx;
+    assert(dsp_init(&ctx, 250U, 6U, NULL) == 0);
+    dsp_features_t feat;
+    memset(&feat, 0, sizeof(feat));
+    int got_hop = 0;
+    for (int i = 0; i < 6 * 250; ++i) {
+        float t = (float)i / 250.0f;
+        float s[6] = {0};
+        for (int c = 0; c < 6; ++c) {
+            s[c] = 2.0f * sinf(2.0f * (float)M_PI * 23.0f * t + (float)c); /* low-level beta everywhere */
+        }
+        s[4] += 25.0f * sinf(2.0f * (float)M_PI * 10.0f * t);
+        s[5] += 25.0f * sinf(2.0f * (float)M_PI * 10.0f * t + 0.3f);
+        if (dsp_process_sample(&ctx, s, &feat) == 1) {
+            got_hop = 1;
+        }
+    }
+    assert(got_hop == 1);
+    assert(feat.channel_count == 6U);
+    assert(feat.alpha[4] > 10.0f * feat.alpha[3]);
+    assert(feat.alpha[5] > 10.0f * feat.alpha[2]);
+    printf("  [PASS] test_occipital_alpha_dsp (alpha O1=%.1f O2=%.1f Pz=%.2f)\n",
+           feat.alpha[4], feat.alpha[5], feat.alpha[3]);
+}
+
+static void test_state_uses_occipital_alpha(void)
+{
+    crewt_config_t cfg;
+    state_config_defaults(&cfg);
+    assert(cfg.channel_count == 6U);
+    crewt_state_ctx_t sctx;
+    state_init(&sctx, &cfg);
+    crewt_state_out_t out;
+
+    /* Six-channel features: weak Pz alpha, strong occipital alpha. */
+    dsp_features_t f;
+    memset(&f, 0, sizeof(f));
+    f.timestamp_s = 1.0;
+    f.sample_rate_hz = 250U;
+    f.channel_count = 6U;
+    f.theta[2] = 10.0f; f.theta[3] = 10.0f;
+    f.alpha[2] = 5.0f;  f.alpha[3] = 5.0f;  f.alpha[4] = 40.0f; f.alpha[5] = 60.0f;
+    f.beta[2] = 20.0f;  f.beta[3] = 20.0f;
+    f.gamma[2] = 2.0f;  f.gamma[3] = 4.0f;
+    state_update(&sctx, &f, &out);
+    assert(out.occipital_alpha);
+    assert(fabsf(out.alpha_mean - 50.0f) < 1e-3f);          /* mean(O1, O2) */
+    assert(fabsf(out.L - (10.0f / 50.0f)) < 1e-4f);         /* theta(Fz) / occipital alpha */
+    assert(fabsf(out.D - ((10.0f + 50.0f) / 20.0f)) < 1e-4f);
+    assert(fabsf(out.gamma_mean - 3.0f) < 1e-4f);
+
+    /* Four-channel stream: legacy fallback (Pz alpha, mean of Fz/Pz) is unchanged. */
+    state_init(&sctx, &cfg);
+    f.channel_count = 4U;
+    state_update(&sctx, &f, &out);
+    assert(!out.occipital_alpha);
+    assert(fabsf(out.alpha_mean - 5.0f) < 1e-4f);
+    assert(fabsf(out.L - (10.0f / 5.0f)) < 1e-4f);
+    printf("  [PASS] test_state_uses_occipital_alpha\n");
+}
+
 int main(void)
 {
     printf("Running CrewTwin host C99 unit tests...\n");
+    test_occipital_alpha_dsp();
+    test_state_uses_occipital_alpha();
     test_biquad_responses();
     test_fft_known_sine();
     test_band_power_tones();

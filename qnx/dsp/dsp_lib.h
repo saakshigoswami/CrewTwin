@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define DSP_MAX_CHANNELS       4U
+#define DSP_MAX_CHANNELS       6U
 #define DSP_MAX_RATE_HZ        500U
 #define DSP_WINDOW_SEC         2U
 #define DSP_HOP_SEC            1U

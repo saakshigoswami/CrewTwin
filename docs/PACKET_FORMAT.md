@@ -6,7 +6,7 @@ All multi-byte fields are **little-endian** and **packed** (no padding bytes).
 
 | Parameter | Default | Notes |
 | --- | --- | --- |
-| Channels | `4` | `0: Fp1`, `1: Fp2`, `2: Fz`, `3: Pz` |
+| Channels | `6` | `0: Fp1`, `1: Fp2`, `2: Fz`, `3: Pz`, `4: O1`, `5: O2` (occipital, for posterior alpha). A 4-channel stream is accepted if `channel_count=4` is set in `config/crewtwin.conf`; alpha then falls back to Pz. |
 | Sample rate | `250 Hz` | |
 | Samples per packet | `25` | 100 ms of data per packet at 250 Hz (10 packets/s) |
 | Units | `µV` (microvolts) | IEEE 754 `float32` |

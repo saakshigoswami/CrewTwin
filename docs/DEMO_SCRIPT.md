@@ -7,8 +7,8 @@
   - Narration: "Astronauts and pilots face sleep loss, circadian disruption, and cognitive overload—and deep-space crews can't rely on ground-based monitoring due to communication delays. CrewTwin is a passive, local crew-state research prototype running on QNX 8.0."
 
 - **0:20 – 0:40 | Electrodes & Setup**
-  - Visual: Show 4-channel montage diagram (`Fp1`, `Fp2`, `Fz`, `Pz`, mastoid ref, `Fpz` ground) and host-to-QNX UDP bridge command.
-  - Narration: "Four scalp channels—Fp1, Fp2, Fz, and Pz—stream over a packed UDP link from a Python bridge into our QNX 8.0 virtual machine, where all signal processing and state estimation run."
+  - Visual: Show 6-channel montage diagram (`Fp1`, `Fp2`, `Fz`, `Pz`, `O1`, `O2`, mastoid ref, `Fpz` ground) and host-to-QNX UDP bridge command.
+  - Narration: "Six scalp channels—Fp1, Fp2, Fz, Pz, plus occipital O1 and O2 for alpha—stream over a packed UDP link from a Python bridge into our QNX 8.0 virtual machine, where all signal processing and state estimation run."
 
 - **0:40 – 1:20 | Live Display Across Phases**
   - Visual: Split screen showing `bridge.py --source synthetic` and the QNX `ui` terminal scrolling through `CALIBRATING` (eyes open), `ALERT_DROWSY` (eyes closed), `CAUTION_OVERLOADED` (workload), and `ALERT_DROWSY` (drowsy + long blinks).

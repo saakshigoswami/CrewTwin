@@ -33,7 +33,7 @@ void state_config_defaults(crewt_config_t *cfg)
     memset(cfg, 0, sizeof(*cfg));
     cfg->udp_port = 5005U;
     cfg->sample_rate_hz = 250U;
-    cfg->channel_count = 4U;
+    cfg->channel_count = 6U;
     cfg->samples_per_packet = 25U;
 
     dsp_quality_cfg_defaults(&cfg->quality);
@@ -225,13 +225,27 @@ void state_update(
     uint32_t fz_idx = (feat->channel_count > 2U) ? 2U : 0U;
     uint32_t pz_idx = (feat->channel_count > 3U) ? 3U : (feat->channel_count - 1U);
 
+    /* Posterior (occipital) alpha: the posterior dominant rhythm is strongest over O1/O2
+     * and is the canonical eyes-closed / drowsiness marker. Streams with fewer than six
+     * channels fall back to parietal alpha (Pz), which reproduces the legacy behaviour. */
+    bool  has_occ = (feat->channel_count > (uint32_t)CREWT_OCC_O2_IDX);
+    float alpha_post = has_occ
+        ? 0.5f * (feat->alpha[CREWT_OCC_O1_IDX] + feat->alpha[CREWT_OCC_O2_IDX])
+        : feat->alpha[pz_idx];
+
     float theta_mean = 0.5f * (feat->theta[fz_idx] + feat->theta[pz_idx]);
-    float alpha_mean = 0.5f * (feat->alpha[fz_idx] + feat->alpha[pz_idx]);
+    float alpha_mean = has_occ ? alpha_post : 0.5f * (feat->alpha[fz_idx] + feat->alpha[pz_idx]);
     float beta_mean  = 0.5f * (feat->beta[fz_idx]  + feat->beta[pz_idx]);
 
     float D = (theta_mean + alpha_mean) / fmaxf(beta_mean, 1e-4f);
-    float L = feat->theta[fz_idx] / fmaxf(feat->alpha[pz_idx], 1e-4f);
+    float L = feat->theta[fz_idx] / fmaxf(alpha_post, 1e-4f);
     float E = beta_mean / fmaxf(alpha_mean + theta_mean, 1e-4f);
+
+    out->theta_mean = theta_mean;
+    out->alpha_mean = alpha_mean;
+    out->beta_mean  = beta_mean;
+    out->gamma_mean = 0.5f * (feat->gamma[fz_idx] + feat->gamma[pz_idx]);
+    out->occipital_alpha = has_occ;
 
     out->D = D;
     out->L = L;
@@ -377,16 +391,21 @@ FILE *state_flight_log_open(const char *path)
     if (!path) {
         return NULL;
     }
-    FILE *fp = fopen(path, "w");
+    /* Append, never truncate: a flight recorder must survive a process restart by the
+     * supervisor. The header is written only when the file is new or empty. */
+    FILE *fp = fopen(path, "a+");
     if (!fp) {
         return NULL;
     }
-    fprintf(
-        fp,
-        "timestamp_s,D,L,E,z_D,z_L,z_E,state,confidence,signal_poor,"
-        "line_noise_ratio,hf_noise_ratio,hop_latency_us\n"
-    );
-    fflush(fp);
+    fseek(fp, 0, SEEK_END);
+    if (ftell(fp) == 0) {
+        fprintf(
+            fp,
+            "timestamp_s,D,L,E,z_D,z_L,z_E,state,confidence,signal_poor,"
+            "line_noise_ratio,hf_noise_ratio,hop_latency_us\n"
+        );
+        fflush(fp);
+    }
     return fp;
 }
 

@@ -24,10 +24,10 @@ python -m tools.udp_listen --host 127.0.0.1 --port 5005
 ```
 *(Or `py tools/udp_listen.py --host 127.0.0.1 --port 5005` on Windows.)*
 
-Open **Terminal 2** (stream synthetic EEG at 250 Hz, 4 channels, 25 samples/packet):
+Open **Terminal 2** (stream synthetic EEG at 250 Hz, 6 channels, 25 samples/packet):
 
 ```bash
-py -m bridge.bridge --source synthetic --host 127.0.0.1 --port 5005 --rate 250 --channels 4
+py -m bridge.bridge --source synthetic --host 127.0.0.1 --port 5005 --rate 250 --channels 6
 ```
 
 You should see ~10.0 packets/s (`pps=10.0`), `ch=4`, `rate=250 Hz`, `drops=0`, and sample values in `uV`.

@@ -19,7 +19,7 @@
 
 ```text
 EEG Source (Synthetic / EDF Replay / Amp placeholder)
-  └─▶ Windows Host Python Bridge (bridge.py, UDP :5005, 250 Hz, 4 ch: Fp1, Fp2, Fz, Pz)
+  └─▶ Windows Host Python Bridge (bridge.py, UDP :5005, 250 Hz, 6 ch: Fp1, Fp2, Fz, Pz, O1, O2)
         └─▶ QNX 8.0 VM (QEMU x86_64)
               ├─ acq        (SCHED_FIFO prio 50 RX / 45 TX) ──MsgSend──▶ dsp
               ├─ dsp        (SCHED_FIFO prio 40, name_attach) ──MsgSend──▶ state

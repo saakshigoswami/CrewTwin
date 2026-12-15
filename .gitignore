@@ -26,3 +26,11 @@ data/*.csv
 .idea/
 .DS_Store
 Thumbs.db
+
+# Private / large local data (never commit recordings: EDF headers contain personal data)
+*.edf
+data/real/
+data/prev/
+https%3a*/
+qemu_serial.log
+vm_serial.log

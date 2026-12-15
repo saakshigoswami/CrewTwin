@@ -6,7 +6,7 @@
 
 Long-duration spaceflight and aviation missions expose crews to sleep loss, circadian disruption, and cognitive work overload. Deep-space crews also face communication delays that prevent continuous ground-based monitoring, creating a need for local, real-time crew-state assessments that require zero crew time or attention.
 
-CrewTwin is a research prototype that monitors 4-channel scalp EEG (`Fp1`, `Fp2`, `Fz`, `Pz`; mastoid reference; `Fpz` ground), computes alertness and workload proxies locally on QNX 8.0 with no ground link, and pairs each inferred state with a confidence score and a per-second flight-recorder log.
+CrewTwin is a research prototype that monitors 6-channel scalp EEG (`Fp1`, `Fp2`, `Fz`, `Pz`, `O1`, `O2`; mastoid reference; `Fpz` ground), computes alertness and workload proxies locally on QNX 8.0 with no ground link, and pairs each inferred state with a confidence score and a per-second flight-recorder log.
 
 ## Architecture
 
