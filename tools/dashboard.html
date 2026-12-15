@@ -426,48 +426,111 @@ const eegBufs = [new Array(160).fill(0), new Array(160).fill(0), new Array(160).
 
 function drawHologram(canvasId, opts) {
   const c = document.getElementById(canvasId), ctx = c.getContext('2d');
+  if (c.clientWidth > 0 && c.clientHeight > 0 &&
+      (c.width !== c.clientWidth || c.height !== c.clientHeight)) {
+    c.width = c.clientWidth;
+    c.height = c.clientHeight;
+  }
   const w = c.width, h = c.height;
   ctx.clearRect(0, 0, w, h);
   const t = performance.now() / 1000;
   const cx = w * 0.5;
 
-  // Brain Hologram over cranium
-  const brainY = opts.sleep ? h * 0.25 : h * 0.14;
-  const brainPulse = 0.55 + 0.35 * Math.sin(t * 4.2);
+  // Anatomical Brain + 10-20 EEG Sensor Mapping over cranium
+  const brainY = opts.sleep ? h * 0.28 : h * 0.145;
+  const brainPulse = 0.65 + 0.35 * Math.sin(t * 3.8);
+  const brainCol = opts.rem ? '244,63,94' : '92,225,230';
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  const bg = ctx.createRadialGradient(cx, brainY, 4, cx, brainY, 54);
-  bg.addColorStop(0, `rgba(92,225,230,${0.65 * brainPulse})`);
-  bg.addColorStop(1, 'rgba(92,225,230,0)');
+
+  // Soft cortical halo
+  const bg = ctx.createRadialGradient(cx, brainY, 6, cx, brainY, 64);
+  bg.addColorStop(0, `rgba(${brainCol},${0.45 * brainPulse})`);
+  bg.addColorStop(0.65, `rgba(${brainCol},0.16)`);
+  bg.addColorStop(1, `rgba(${brainCol},0)`);
   ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.ellipse(cx, brainY, 50, 34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx, brainY, 56, 38, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Glowing neural cortex folds
-  ctx.strokeStyle = opts.rem ? 'rgba(244,63,94,0.85)' : 'rgba(125,249,255,0.75)';
-  ctx.lineWidth = 1.4;
-  for (let i = -2; i <= 2; i++) {
-    ctx.beginPath();
-    ctx.arc(cx + i * 11, brainY + (i % 2) * 4, 14, 0, Math.PI * 1.4);
-    ctx.stroke();
-  }
-
-  // Lungs Hologram over chest
-  const lungY = opts.sleep ? h * 0.66 : h * 0.58;
-  const breathScale = opts.apnea ? 0.92 : (1.0 + 0.08 * Math.sin(t * (opts.rr / 60) * Math.PI * 2));
-  const lungColor = opts.apnea ? '248,113,113' : '92,225,230';
+  // Left & Right cerebral hemisphere outlines + cortical sulci
   [-1, 1].forEach(side => {
     ctx.save();
-    ctx.translate(cx + side * 42, lungY);
+    ctx.translate(cx + side * 2, brainY);
+    ctx.scale(side, 1);
+
+    ctx.strokeStyle = `rgba(${brainCol},0.72)`;
+    ctx.fillStyle = `rgba(${brainCol},0.10)`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(2, -26);
+    ctx.bezierCurveTo(28, -28, 44, -12, 42, 6);
+    ctx.bezierCurveTo(40, 20, 22, 26, 4, 22);
+    ctx.bezierCurveTo(1, 12, 1, -12, 2, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle gyri/sulci folds
+    ctx.strokeStyle = `rgba(186,230,253,0.48)`;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(7, -15); ctx.quadraticCurveTo(22, -18, 30, -8);
+    ctx.moveTo(8, -2);  ctx.quadraticCurveTo(24, -5, 34, 4);
+    ctx.moveTo(8, 10);  ctx.quadraticCurveTo(20, 8, 27, 15);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // 4 Anatomical EEG Electrodes (Fp1, Fp2, Fz, Pz) + montage links
+  const nodes = [
+    { lbl: 'Fp1', x: cx - 19, y: brainY + 11, col: '#5ce1e6' },
+    { lbl: 'Fp2', x: cx + 19, y: brainY + 11, col: '#34d399' },
+    { lbl: 'Fz',  x: cx,      y: brainY - 3,  col: '#fbbf24' },
+    { lbl: 'Pz',  x: cx,      y: brainY - 21, col: '#c084fc' },
+  ];
+  ctx.strokeStyle = 'rgba(92,225,230,0.32)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(nodes[0].x, nodes[0].y); ctx.lineTo(nodes[2].x, nodes[2].y);
+  ctx.lineTo(nodes[1].x, nodes[1].y);
+  ctx.moveTo(nodes[2].x, nodes[2].y); ctx.lineTo(nodes[3].x, nodes[3].y);
+  ctx.stroke();
+
+  nodes.forEach((n, idx) => {
+    const rPulse = 3.2 + 1.2 * Math.sin(t * 4.5 + idx * 1.4);
+    ctx.strokeStyle = n.col;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(n.x, n.y, rPulse + 2.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = n.col;
+    ctx.beginPath(); ctx.arc(n.x, n.y, 2.4, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Lungs Hologram over chest
+  const lungY = opts.sleep ? h * 0.68 : h * 0.59;
+  const breathScale = opts.apnea ? 0.92 : (1.0 + 0.07 * Math.sin(t * (opts.rr / 60) * Math.PI * 2));
+  const lungColor = opts.apnea ? '248,113,113' : '92,225,230';
+
+  // Trachea & bronchi
+  ctx.strokeStyle = `rgba(${lungColor},0.55)`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, lungY - 76); ctx.lineTo(cx, lungY - 36);
+  ctx.moveTo(cx, lungY - 38); ctx.lineTo(cx - 24, lungY - 18);
+  ctx.moveTo(cx, lungY - 38); ctx.lineTo(cx + 24, lungY - 18);
+  ctx.stroke();
+
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(cx + side * 40, lungY);
     ctx.scale(breathScale, breathScale);
     const lg = ctx.createRadialGradient(0, 0, 5, 0, 0, 62);
-    lg.addColorStop(0, `rgba(${lungColor},0.48)`);
+    lg.addColorStop(0, `rgba(${lungColor},0.42)`);
     lg.addColorStop(1, `rgba(${lungColor},0)`);
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 34, 56, side * 0.14, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 32, 54, side * 0.14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(${lungColor},0.75)`;
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = `rgba(${lungColor},0.68)`;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
   });
@@ -476,32 +539,31 @@ function drawHologram(canvasId, opts) {
   const beat = Math.pow(Math.max(0, Math.sin(t * (opts.hr / 60) * Math.PI)), 6);
   const heartScale = 1.0 + 0.18 * beat;
   ctx.save();
-  ctx.translate(cx + 12, lungY + 6);
+  ctx.translate(cx + 10, lungY + 6);
   ctx.scale(heartScale, heartScale);
-  const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+  const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
   hg.addColorStop(0, 'rgba(255,255,255,0.95)');
-  hg.addColorStop(0.4, 'rgba(92,225,230,0.85)');
+  hg.addColorStop(0.45, 'rgba(92,225,230,0.82)');
   hg.addColorStop(1, 'rgba(92,225,230,0)');
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
   // Aerospace Callout Leader Lines
   ctx.globalCompositeOperation = 'source-over';
   ctx.strokeStyle = 'rgba(148,163,184,0.75)';
-  ctx.fillStyle = '#e2ecf5';
   ctx.font = '10px monospace';
   ctx.lineWidth = 1;
 
   const callouts = [
-    { x1: cx + 38, y1: brainY - 12, x2: cx + 115, y2: brainY - 35, txt: 'EEG SENSOR MAPPING' },
-    { x1: cx + 26, y1: lungY + 6,   x2: cx + 120, y2: lungY - 35,  txt: 'CARDIAC BIOMETRICS' },
-    { x1: cx - 50, y1: lungY + 12,  x2: cx - 155, y2: lungY + 25,  txt: 'PULMONARY FREQ' },
+    { x1: cx + 38, y1: brainY - 12, x2: cx + 105, y2: brainY - 30, txt: 'EEG SENSOR MAPPING' },
+    { x1: cx + 22, y1: lungY + 6,   x2: cx + 110, y2: lungY - 35,  txt: 'CARDIAC BIOMETRICS' },
+    { x1: cx - 48, y1: lungY + 12,  x2: cx - 125, y2: lungY + 25,  txt: 'PULMONARY FREQ' },
   ];
   callouts.forEach(cl => {
     ctx.beginPath(); ctx.moveTo(cl.x1, cl.y1); ctx.lineTo(cl.x2, cl.y2); ctx.stroke();
     ctx.fillStyle = '#5ce1e6'; ctx.beginPath(); ctx.arc(cl.x1, cl.y1, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#cbd5e1'; ctx.fillText(cl.txt, cl.x2 > cx ? cl.x2 + 4 : cl.x2 - 86, cl.y2 + 3);
+    ctx.fillStyle = '#cbd5e1'; ctx.fillText(cl.txt, cl.x2 > cx ? cl.x2 + 4 : cl.x2 - 88, cl.y2 + 3);
   });
   ctx.restore();
 }
