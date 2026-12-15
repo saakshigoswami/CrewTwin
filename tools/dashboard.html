@@ -51,8 +51,16 @@
   .brand h1 { margin: 0; font-size: 15px; letter-spacing: 2.2px; font-weight: 800; }
   .brand h1 span { color: var(--cyan); }
   .brand small { display: block; font-size: 10px; letter-spacing: 1.4px; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
-  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  @media (max-width: 1500px) {
+    .top { grid-template-columns: 1fr auto; grid-template-areas: "brand right" "tabs tabs"; row-gap: 10px; }
+    .brand { grid-area: brand; } .right { grid-area: right; }
+    .tabs { grid-area: tabs; justify-content: stretch; padding-top: 10px; border-top: 1px solid var(--line); }
+    .tabs .tab { flex: 1; justify-content: center; }
+  }
   .tab {
+    white-space: nowrap; flex: none;
     background: transparent; color: var(--muted); border: 1px solid transparent; padding: 8px 15px;
     border-radius: 8px; cursor: pointer; font: 700 11px/1 inherit; letter-spacing: 1.1px; text-transform: uppercase;
     display: flex; gap: 8px; align-items: center; transition: all .15s;
