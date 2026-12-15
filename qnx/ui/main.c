@@ -10,10 +10,15 @@
 #include "../common/util.h"
 #include "../state/state_lib.h"
 
+#include <arpa/inet.h>
 #include <errno.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #ifdef __QNX__
 #include <sys/dispatch.h>
@@ -51,11 +56,17 @@ typedef union ui_recv_buf {
 int main(int argc, char **argv)
 {
     const char *conf_path = "config/crewtwin.conf";
+    const char *ui_host = "10.0.2.2";
+    int ui_port = 5006;
     int no_rt = 0;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             conf_path = argv[++i];
+        } else if (strcmp(argv[i], "--ui-host") == 0 && i + 1 < argc) {
+            ui_host = argv[++i];
+        } else if (strcmp(argv[i], "--ui-port") == 0 && i + 1 < argc) {
+            ui_port = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--no-rt") == 0) {
             no_rt = 1;
         }
@@ -70,14 +81,22 @@ int main(int argc, char **argv)
     crewt_heartbeat_start(CREWT_PROC_UI);
     crewt_set_realtime_prio(cfg.prio_ui, no_rt);
 
+    int udp_fd = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in ui_addr;
+    memset(&ui_addr, 0, sizeof(ui_addr));
+    ui_addr.sin_family = AF_INET;
+    ui_addr.sin_port = htons((uint16_t)ui_port);
+    inet_pton(AF_INET, ui_host, &ui_addr.sin_addr);
+
 #ifdef __QNX__
     name_attach_t *attach = name_attach(NULL, CREWTWIN_NAME_UI, 0);
     if (!attach) {
         perror("[ui] name_attach");
+        if (udp_fd >= 0) close(udp_fd);
         return 1;
     }
-    fprintf(stderr, "[ui] attached '%s' (prio=%d, no_rt=%d)\n",
-            CREWTWIN_NAME_UI, cfg.prio_ui, no_rt);
+    fprintf(stderr, "[ui] attached '%s' (prio=%d, no_rt=%d, udp_ui=%s:%d)\n",
+            CREWTWIN_NAME_UI, cfg.prio_ui, no_rt, ui_host, ui_port);
 
     ui_recv_buf_t buf;
     crewt_ipc_reply_t reply = {0};
@@ -117,6 +136,26 @@ int main(int argc, char **argv)
                 s.drop_count
             );
             fflush(stdout);
+
+            if (udp_fd >= 0) {
+                char json[512];
+                int n = snprintf(
+                    json, sizeof(json),
+                    "{\"type\":\"state\",\"state\":\"%s\",\"t\":%.2f,\"conf\":%.3f,"
+                    "\"D\":%.4f,\"L\":%.4f,\"E\":%.4f,\"zD\":%.3f,\"zL\":%.3f,\"zE\":%.3f,"
+                    "\"blink\":%.2f,\"long_blink\":%u,\"poor\":%u,\"line_noise\":%.4f,"
+                    "\"hf_noise\":%.4f,\"lat_us\":%llu,\"drops\":%u}",
+                    state_name(st), s.timestamp_s, s.confidence,
+                    s.D, s.L, s.E, s.z_D, s.z_L, s.z_E,
+                    s.blink_rate_per_min, (unsigned)s.long_blink_flag,
+                    (unsigned)s.signal_poor, s.line_noise_ratio, s.hf_noise_ratio,
+                    (unsigned long long)s.hop_latency_us, s.drop_count
+                );
+                if (n > 0) {
+                    sendto(udp_fd, json, (size_t)n, 0,
+                           (struct sockaddr *)&ui_addr, sizeof(ui_addr));
+                }
+            }
         } else if (buf.type == CREWT_MSG_RESTART_NOTICE) {
             crewt_ipc_restart_msg_t r = buf.restart;
             MsgReply(rcvid, EOK, &reply, sizeof(reply));
@@ -128,6 +167,20 @@ int main(int argc, char **argv)
                 r.proc_name, r.restart_count, r.monotonic_s, r.reason
             );
             fflush(stdout);
+
+            if (udp_fd >= 0) {
+                char json[384];
+                int n = snprintf(
+                    json, sizeof(json),
+                    "{\"type\":\"restart\",\"proc\":\"%s\",\"count\":%u,"
+                    "\"t\":%.2f,\"reason\":\"%s\"}",
+                    r.proc_name, r.restart_count, r.monotonic_s, r.reason
+                );
+                if (n > 0) {
+                    sendto(udp_fd, json, (size_t)n, 0,
+                           (struct sockaddr *)&ui_addr, sizeof(ui_addr));
+                }
+            }
         } else {
             MsgReply(rcvid, EINVAL, &reply, sizeof(reply));
         }
@@ -135,5 +188,8 @@ int main(int argc, char **argv)
 
     name_detach(attach, 0);
 #endif
+    if (udp_fd >= 0) {
+        close(udp_fd);
+    }
     return 0;
 }

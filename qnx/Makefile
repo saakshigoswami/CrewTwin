@@ -33,7 +33,7 @@ $(BIN_DIR)/state: state/main.c $(COMMON_C) $(STATE_C) $(DSP_C)
 	$(QCC) $(CFLAGS) -Icommon -Idsp -Istate $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/ui: ui/main.c $(COMMON_C) $(STATE_C) $(DSP_C)
-	$(QCC) $(CFLAGS) -Icommon -Idsp -Istate $^ -o $@ $(LDFLAGS)
+	$(QCC) $(CFLAGS) -Icommon -Idsp -Istate $^ -o $@ $(LDFLAGS) -lsocket
 
 $(BIN_DIR)/supervisor: supervisor/main.c $(COMMON_C) $(STATE_C) $(DSP_C)
 	$(QCC) $(CFLAGS) -Icommon -Idsp -Istate $^ -o $@ $(LDFLAGS)
