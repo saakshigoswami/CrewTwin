@@ -21,6 +21,19 @@
     --crit: #f87171;
     --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
+  body.role-astro {
+    --cyan: #a78bfa;
+    --blue: #38bdf8;
+    --line-hi: rgba(167, 139, 250, 0.55);
+    --panel: rgba(16, 17, 36, 0.84);
+    --panel-2: rgba(24, 25, 52, 0.72);
+    background:
+      radial-gradient(1100px 600px at 12% -10%, rgba(167,139,250,0.12), transparent 60%),
+      radial-gradient(900px 600px at 95% 0%, rgba(56,189,248,0.10), transparent 60%),
+      linear-gradient(rgba(167,139,250,0.035) 1px, transparent 1px) 0 0 / 100% 36px,
+      linear-gradient(90deg, rgba(167,139,250,0.035) 1px, transparent 1px) 0 0 / 36px 100%,
+      #070815;
+  }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); }
   body {
@@ -253,6 +266,7 @@
     </nav>
     <div class="right">
       <div class="seg" id="role-seg"><button data-role="pilot" class="on">Pilot</button><button data-role="astro">Astronaut</button></div>
+      <div class="seg" id="sex-seg"><button data-sex="male" class="on">Male</button><button data-sex="female">Female</button></div>
       <span class="chip" id="chip-clock">T+ <b>00:00:00</b></span>
       <span class="chip" id="chip-link">LINK</span>
       <span class="chip" id="chip-lat">LAT <b>—</b></span>
@@ -460,7 +474,23 @@ function fit(c) {
 /* =========================================================
    STATE
    ========================================================= */
-let role = 'pilot', activeTab = 'live';
+let role = 'pilot', sex = 'male', activeTab = 'live';
+const PORTRAITS = {
+  pilot_male:   '/pilot_flight.jpg',
+  pilot_female: '/pilot_female.jpg',
+  astro_male:   '/astro_male.jpg',
+  astro_female: '/astro_female.jpg'
+};
+function updateTwinProfile() {
+  document.body.classList.toggle('role-astro', role === 'astro');
+  const key = role + '_' + sex;
+  const img = $('img-alert');
+  if (img && PORTRAITS[key]) img.src = PORTRAITS[key];
+  if (!(role === 'pilot' && sex === 'male')) {
+    const dr = $('img-drowsy');
+    if (dr) dr.style.opacity = '0';
+  }
+}
 let Q = { state: 'CALIBRATING', t: 0, conf: 0.2, D: 1.8, L: 0.2, E: 0.55, theta: 20, alpha: 80, beta: 60, gamma: 10,
           zD: 0, zL: 0, zE: 0, blink: 15, long_blink: 0, poor: 0, lat_us: 0, drops: 0 };
 let lastRx = 0, live = false, restarts = 0, lastRestart = '';
@@ -696,7 +726,8 @@ function updateText() {
   $('wv-eda').firstChild.nodeValue = P.eda.toFixed(1);
 
   /* twin tab */
-  $('id-role').textContent = role === 'pilot' ? 'PILOT' : 'ASTRONAUT'; $('sl-role').textContent = $('id-role').textContent;
+  $('id-role').textContent = (role === 'pilot' ? 'PILOT' : 'ASTRONAUT') + ' · ' + sex.toUpperCase();
+  $('sl-role').textContent = $('id-role').textContent;
   $('id-state').textContent = Q.state.replace('_', ' '); $('id-conf').textContent = Math.round(Q.conf * 100) + '%';
   const set = (id, v) => $(id).textContent = v;
   set('o-D', Q.D.toFixed(2)); set('o-L', Q.L.toFixed(2)); set('o-E', Q.E.toFixed(2)); set('o-blink', Q.blink.toFixed(1) + ' /min'); set('o-pvt', Math.round(P.pvt) + ' ms');
@@ -886,7 +917,8 @@ function twinFrame() {
   const drowsy = Q.state === 'ALERT_DROWSY', cd = Q.state === 'CAUTION_DROWSY';
   const sinceBlink = eegT - blinkStart, isB = sinceBlink >= 0 && sinceBlink < (Q.long_blink ? .6 : .22);
   let op = drowsy ? 1 : cd ? .65 : (Q.zD > .5 ? Math.min(.45, Q.zD * .25) : 0); if (isB) op = Math.max(op, .92);
-  $('img-drowsy').style.opacity = op.toFixed(2);
+  const allowDrowsyImg = (role === 'pilot' && sex === 'male');
+  $('img-drowsy').style.opacity = allowDrowsyImg ? op.toFixed(2) : '0';
   const rsp = Math.sin(TAU * respPh);
   $('actor').style.transform = `translateY(${(drowsy ? 10 : cd ? 5 : 0) + rsp * 2.5}px) scale(${1 + rsp * .008})`;
   if (active) {
@@ -926,7 +958,13 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.datase
 document.addEventListener('keydown', e => { const k = { 1: 'live', 2: 'twin', 3: 'sleep', 4: 'qnx' }[e.key]; if (k && !e.target.matches('input,textarea')) setTab(k); });
 document.querySelectorAll('#role-seg button').forEach(b => b.onclick = () => {
   role = b.dataset.role; document.querySelectorAll('#role-seg button').forEach(x => x.classList.toggle('on', x === b));
-  buildTiles(); logEvent(`Crew profile → ${role === 'pilot' ? 'PILOT (flight envelope)' : 'ASTRONAUT (spacecraft envelope)'}`, 0);
+  updateTwinProfile();
+  buildTiles(); logEvent(`Crew profile → ${role === 'pilot' ? 'PILOT (flight envelope)' : 'ASTRONAUT (spacecraft envelope)'} [${sex}]`, 0);
+});
+document.querySelectorAll('#sex-seg button').forEach(b => b.onclick = () => {
+  sex = b.dataset.sex; document.querySelectorAll('#sex-seg button').forEach(x => x.classList.toggle('on', x === b));
+  updateTwinProfile();
+  logEvent(`Subject profile → ${sex.toUpperCase()}`, 0);
 });
 document.querySelectorAll('#layers .layer').forEach(b => b.onclick = () => { const k = b.dataset.l; layers[k] = !layers[k]; b.classList.toggle('on', layers[k]); });
 

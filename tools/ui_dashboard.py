@@ -18,6 +18,9 @@ _HTML_PATH = _TOOLS_DIR / "dashboard.html"
 _THREE_PATH = _TOOLS_DIR / "three.min.js"
 _CAPTAIN_PATH = _TOOLS_DIR / "captain3d.js"
 _FLIGHT_IMG = _TOOLS_DIR / "pilot_flight.jpg"
+_PILOT_FEMALE_IMG = _TOOLS_DIR / "pilot_female.jpg"
+_ASTRO_MALE_IMG = _TOOLS_DIR / "astro_male.jpg"
+_ASTRO_FEMALE_IMG = _TOOLS_DIR / "astro_female.jpg"
 _DROWSY_IMG = _TOOLS_DIR / "pilot_drowsy.jpg"
 _SLEEP_IMG = _TOOLS_DIR / "pilot_sleep.jpg"
 
@@ -110,32 +113,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         _SUBSCRIBERS.remove(q)
             return
 
-        if self.path == "/pilot_flight.jpg" and _FLIGHT_IMG.is_file():
-            body = _FLIGHT_IMG.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-
-        if self.path == "/pilot_drowsy.jpg" and _DROWSY_IMG.is_file():
-            body = _DROWSY_IMG.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-
-        if self.path == "/pilot_sleep.jpg" and _SLEEP_IMG.is_file():
-            body = _SLEEP_IMG.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
+        for route, img_path in (
+            ("/pilot_flight.jpg", _FLIGHT_IMG),
+            ("/pilot_female.jpg", _PILOT_FEMALE_IMG),
+            ("/astro_male.jpg", _ASTRO_MALE_IMG),
+            ("/astro_female.jpg", _ASTRO_FEMALE_IMG),
+            ("/pilot_drowsy.jpg", _DROWSY_IMG),
+            ("/pilot_sleep.jpg", _SLEEP_IMG),
+        ):
+            if self.path == route and img_path.is_file():
+                body = img_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
 
         self.send_error(404)
 
