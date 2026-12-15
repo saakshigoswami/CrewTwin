@@ -1,57 +1,35 @@
-# CrewTwin Experimental Results
+# CrewTwin measured results
 
-> **Disclaimer:** CrewTwin is a research prototype, not a medical device. All indices (`D`, `L`, `E`) are research proxies and thresholds are placeholders tuned on synthetic data. QNX latency measurements cover processing on the QNX VM only and exclude the host bridge and UDP network; the algorithm itself requires a 2-second FFT window and 10-second confirmation rules.
+All numbers come from the flight-recorder CSV written by the `state` process on a QNX 8.0 x86_64 virtual
+machine (QEMU, 2 vCPU, 1 GB) and were summarised with `tools/latency_report.py`.
 
----
+- **Stream:** 6-channel EEG (Fp1, Fp2, Fz, Pz, O1, O2) at 250 Hz, 25 samples per UDP packet, one run per case.
+- **Hop latency:** time from receipt of the last UDP packet of a 1-second hop in `acq` to the state update in `state`
+  (acq -> dsp -> state, two Neutrino message-passing hops plus DSP).
+- **Load:** `loadgen --threads 4 --prio 10` (4 busy threads on the 2-vCPU VM) running alongside the pipeline.
+- **RT on / off:** SCHED_FIFO priorities (acq 50, dsp 40, state 30, ui 20, supervisor 60) vs. `--no-rt`.
 
-## 1. Host Results (Plain C99 Pipeline on Windows 11)
+| Case | Hops logged | Median | 99th pct | Max | Dropped packets |
+|---|---|---|---|---|---|
+| Idle, RT on | 298 | 9.2 ms | 62.6 ms | 86.3 ms | 0 |
+| Idle, RT off | 298 | 12.2 ms | 209 ms | 615 ms | 0 |
+| **Loaded, RT on** | 282 | **11.8 ms** | **52.2 ms** | **80.4 ms** | 0 |
+| **Loaded, RT off** | 48 | 204 ms | 16.1 s | 16.6 s | 0 |
+| Real EEG (PhysioNet S001R01, 3 loops), RT on | 182 | 11.2 ms | 60.8 ms | 249 ms | 0 |
 
-- **Date:** 2026-12-14
-- **Unit tests command:**
-  ```powershell
-  gcc -std=c99 -O2 -Wall -Wextra -Werror -Iqnx/dsp -Iqnx/state host/tests/test_host.c qnx/dsp/dsp_lib.c qnx/state/state_lib.c -o build/test_host.exe -lm
-  ./build/test_host.exe
-  ```
-  Result: **5/5 C99 unit tests PASSED** (`test_biquad_responses`, `test_fft_known_sine`, `test_band_power_tones`, `test_blink_detector`, `test_state_machine_and_hysteresis`).
-- **Python bridge tests command:**
-  ```powershell
-  & "C:\Program Files\PsychoPy\python.exe" -m pytest -v bridge/tests
-  ```
-  Result: **6/6 pytest tests PASSED**.
-- **End-to-end synthetic scenario command:**
-  ```powershell
-  ./build/host_pipeline.exe data/synthetic_scenario.csv --log data/host_flight.csv
-  ```
-  Processed `52500` samples (`210.0 s` at `250 Hz`, `209` 1-second hops).
+## What this shows
 
-### Observed State Transitions Across Synthetic Phases
+- With real-time scheduling the pipeline's latency under CPU load (median 11.8 ms, max 80 ms) is about the same as
+  idle. Without it, the same load pushes latency to seconds, the pipeline logs only 48 of ~300 hops, and the
+  supervisor restarts a starved stage (`acq`, reason `heartbeat_timeout`).
+- The real EEG recording (PhysioNet EEG Motor Movement/Imagery S001R01, channels Fp1/Fp2/Fz/Pz/O1/O2) calibrated its
+  60-second baseline and stayed in state OK with confidence 0.8, as expected for a resting recording.
 
-| Time | Scenario Phase | State Output | Confidence | `D` (`z_D`) | `L` (`z_L`) | `E` | Blink Rate |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `2.0 s` | Baseline (eyes open) | `CALIBRATING` | `0.20` | `1.79` (`+0.00`) | `0.14` (`+0.00`) | `0.56` | `0.0/m` |
-| `61.0 s` | Eyes closed start | `OK` | `0.91` | `8.65` (`+15.63`) | `0.07` (`-1.21`) | `0.12` | `16.0/m` |
-| `70.0 s` | Eyes closed (high alpha) | `ALERT_DROWSY` | `0.93` | `18.23` (`+37.36`) | `0.02` (`-1.73`) | `0.05` | `16.0/m` |
-| `96.0 s` | Workload (drowsy cleared) | `OK` | `0.91` | `1.33` (`-0.99`) | `36.02` (`+358.32`) | `0.75` | `16.0/m` |
-| `100.0 s` | Workload (high Fz theta / low Pz alpha) | `CAUTION_OVERLOADED` | `0.89` | `1.25` (`-1.16`) | `31.08` (`+308.93`) | `0.80` | `15.0/m` |
-| `160.0 s` | Drowsy (high theta+alpha, low beta, long blinks) | `ALERT_DROWSY` | `0.93` | `142.40` (`+319.00`) | `0.72` (`+5.34`) | `0.01` | `16.0/m` |
+## Caveats (read before quoting)
 
-### Tuning Applied During Host Verification
-
-- Set the minimum baseline standard-deviation floor in `welford_std()` (`qnx/state/state_lib.c`) to `0.25 * |mean|` (minimum `0.10`) so near-stationary synthetic baselines do not produce extreme z-scores on minor fluctuations.
-- Adjusted `workload` phase in `bridge/synthetic.py` (`beta_uv = 16.0`, `Pz theta_uv = 5.0`) so `D` returns below baseline while `L = theta(Fz) / alpha(Pz)` rises, allowing `ALERT_DROWSY` from eyes-closed to clear before `CAUTION_OVERLOADED` engages.
-- Adjusted `drowsy` phase `blink_duration_s` to `1.10 s` (full raised-cosine base) so the portion above the MAD blink threshold reliably exceeds `500 ms`.
-
----
-
-## 2. QNX 8.0 VM Latency & Load Experiments
-
-All QNX 8.0 binaries (`acq`, `dsp`, `state`, `ui`, `supervisor`, `loadgen`) compiled cleanly on Windows 11 with `qcc -Vgcc_ntox86_64`.
-
-Runtime experiments on the QNX VM are **`NOT YET RUN`** because `config/qnx_target.env` (with `QNX_VM_IP`) is not yet configured. See [docs/QNX_RUN.md](QNX_RUN.md) for the exact commands to run on the VM.
-
-| Experiment (5 min each) | Median Hop Latency (us) | 99th Pct Hop Latency (us) | Max Hop Latency (us) | Hop-Period Jitter (ms) |
-| --- | --- | --- | --- | --- |
-| Idle + Real-Time (`SCHED_FIFO`) | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` |
-| Under Load (`loadgen`) + Real-Time (`SCHED_FIFO`) | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` |
-| Idle + `--no-rt` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` |
-| Under Load (`loadgen`) + `--no-rt` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` | `NOT YET RUN` |
+- Single run per case on a virtual machine; absolute numbers will differ on hardware.
+- The first loaded/RT run failed: the supervisor ran at the same priority as the load generator and restarted healthy
+  stages, and each restart truncated the flight log. Fixes: the supervisor now runs at priority 60 and the flight log
+  appends across restarts. The loaded rows above are from the rerun after those fixes.
+- "Hop-period jitter" printed by `latency_report.py` compares signal timestamps, not wall-clock time, and is not meaningful.
+- The EEG stream is synthetic except for the PhysioNet row. This is a research prototype, not a medical device.
