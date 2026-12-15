@@ -1,0 +1,8 @@
+# Static demo of the CrewTwin HUD. Without a QNX target it runs in demo-data mode.
+[build]
+  publish = "site"
+
+[[redirects]]
+  from = "/crew"
+  to = "/crew/"
+  status = 301
