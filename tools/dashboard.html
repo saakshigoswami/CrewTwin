@@ -139,7 +139,7 @@
     <div class="main-grid">
       <div class="card">
         <h3>3D Captain Digital Twin <span class="badge badge-qnx">QNX DRIVEN</span></h3>
-        <canvas id="twin-flight" class="twin-canvas" width="360" height="340"></canvas>
+        <div id="twin-flight" class="twin-canvas"></div>
         <div style="margin-top:10px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between;">
           <span id="twin-caption">Status: Waiting for QNX stream...</span>
           <span id="qnx-lat-pill">Lat: — us | Drops: —</span>
@@ -258,7 +258,7 @@
     <div class="main-grid">
       <div class="card">
         <h3>3D Sleeping Captain Twin <span class="badge badge-sim">6-CH SLEEP SIM</span></h3>
-        <canvas id="twin-sleep" class="twin-canvas" width="360" height="340"></canvas>
+        <div id="twin-sleep" class="twin-canvas"></div>
         <div style="margin-top:10px;">
           <div class="kpi-grid">
             <div class="kpi">
@@ -309,6 +309,8 @@
   </div>
 </div>
 
+<script src="/three.min.js"></script>
+<script src="/captain3d.js"></script>
 <script>
 // ================= TAB SWITCHING =================
 function switchTab(id, btn) {
@@ -688,8 +690,19 @@ function drawHypnogram() {
   });
 }
 
-// ================= 60FPS ANIMATION LOOP =================
+// ================= 60FPS WEBGL 3D ANIMATION LOOP =================
+let flightTwin = null;
+let sleepTwin = null;
+
 function animLoop() {
+  if (!flightTwin) flightTwin = createCaptain3D('twin-flight', false);
+  if (!sleepTwin) {
+    const sleepPane = document.getElementById('tab-sleep');
+    if (sleepPane.classList.contains('active')) {
+      sleepTwin = createCaptain3D('twin-sleep', true);
+    }
+  }
+
   const now = performance.now();
   const blinkIntervalMs = 60000 / Math.max(5, qnxData.blink || 15);
   if (now - lastBlinkAt > blinkIntervalMs) lastBlinkAt = now;
@@ -697,30 +710,32 @@ function animLoop() {
 
   let eyeOpen = 0.95;
   let nodY = 0;
-  let alertColor = '#1e3a8a';
-  if (qnxData.state === 'CAUTION_DROWSY') { eyeOpen = 0.45; nodY = 0.25; alertColor = '#f59e0b'; }
-  if (qnxData.state === 'ALERT_DROWSY')   { eyeOpen = 0.08; nodY = 0.65; alertColor = '#ef4444'; }
-  if (qnxData.state === 'CAUTION_OVERLOADED') { alertColor = '#f59e0b'; }
-  if (qnxData.state === 'OK') { alertColor = '#22c55e'; }
-  if (blinking) eyeOpen = 0.05;
+  let alertColor = 0x38bdf8;
+  let overload = false;
+  if (qnxData.state === 'CAUTION_DROWSY') { eyeOpen = 0.45; nodY = 0.35; alertColor = 0xf59e0b; }
+  if (qnxData.state === 'ALERT_DROWSY')   { eyeOpen = 0.05; nodY = 0.85; alertColor = 0xef4444; }
+  if (qnxData.state === 'CAUTION_OVERLOADED') { alertColor = 0xf59e0b; overload = true; }
+  if (qnxData.state === 'OK') { alertColor = 0x22c55e; }
+  if (blinking) eyeOpen = 0.03;
 
-  drawCaptain3D(document.getElementById('twin-flight'), {
-    eyeOpen, nodY, alertColor, rr: 14, sleep: false, apnea: false,
-    cTheta: '#38bdf8', cAlpha: '#22c55e', cBeta: '#f59e0b', cGamma: '#c084fc'
-  });
+  if (flightTwin) {
+    flightTwin.update({
+      eyeOpen, nodY, alertColor, overload, rr: 14, apnea: false
+    });
+  }
 
-  const sl = window._sleepState || { stage: 'N2', isApnea: false };
-  drawCaptain3D(document.getElementById('twin-sleep'), {
-    eyeOpen: sl.stage === 'W' ? 0.85 : 0.05,
-    nodY: 0.35,
-    roll: 0.12,
-    rem: sl.stage === 'REM',
-    apnea: sl.isApnea,
-    alertColor: sl.isApnea ? '#ef4444' : '#38bdf8',
-    rr: 12,
-    sleep: true,
-    cTheta: '#38bdf8', cAlpha: '#22c55e', cBeta: '#60a5fa', cGamma: '#f43f5e'
-  });
+  if (sleepTwin) {
+    const sl = window._sleepState || { stage: 'N2', isApnea: false };
+    sleepTwin.update({
+      eyeOpen: sl.stage === 'W' ? 0.85 : 0.02,
+      nodY: 0.2,
+      roll: 0.14,
+      rem: sl.stage === 'REM',
+      apnea: sl.isApnea,
+      alertColor: sl.isApnea ? 0xef4444 : 0x38bdf8,
+      rr: 12
+    });
+  }
 
   requestAnimationFrame(animLoop);
 }

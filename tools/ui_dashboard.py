@@ -13,7 +13,10 @@ import threading
 _SUBSCRIBERS: list[queue.Queue[str]] = []
 _SUB_LOCK = threading.Lock()
 _LAST_STATE: str | None = None
-_HTML_PATH = Path(__file__).resolve().parent / "dashboard.html"
+_TOOLS_DIR = Path(__file__).resolve().parent
+_HTML_PATH = _TOOLS_DIR / "dashboard.html"
+_THREE_PATH = _TOOLS_DIR / "three.min.js"
+_CAPTAIN_PATH = _TOOLS_DIR / "captain3d.js"
 
 
 def _broadcast(payload: str) -> None:
@@ -55,6 +58,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
             body = _HTML_PATH.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if self.path == "/three.min.js" and _THREE_PATH.is_file():
+            body = _THREE_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if self.path == "/captain3d.js" and _CAPTAIN_PATH.is_file():
+            body = _CAPTAIN_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
