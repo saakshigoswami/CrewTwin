@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CrewTwin · Real-time crew alertness monitoring on QNX 8.0</title>
+<title>CrewTwin · QNX in Sky and Space</title>
 <meta name="description" content="CrewTwin reads pilot and astronaut EEG and vitals on QNX 8.0 in real time, drives a live digital twin, flags drowsiness and overload, and self-heals if a process crashes.">
 <meta property="og:title" content="CrewTwin: on-board crew alertness monitor">
 <meta property="og:description" content="Real-time EEG and vitals on QNX 8.0 for pilots and astronauts. Digital twin, drowsiness and overload alerts, self-healing pipeline.">
@@ -20,6 +20,8 @@
   .logo { font-weight:800; letter-spacing:.16em; font-size:17px; } .logo span { color:var(--cyan); }
   nav .links { margin-left:auto; display:flex; gap:22px; font-size:14px; color:var(--muted); } nav .links a:hover { color:var(--text); }
   @media (max-width:760px) { nav .links a:not(.btn) { display:none; } }
+  .tagline { font:700 11px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); border-left:1px solid var(--line); padding-left:16px; }
+  @media (max-width:560px) { .tagline { display:none; } }
   .btn { display:inline-flex; align-items:center; gap:8px; padding:12px 20px; border-radius:11px; font-weight:700; font-size:15px; border:1px solid var(--line); transition:transform .15s, box-shadow .15s, background .15s; }
   .btn:hover { transform:translateY(-1px); }
   .btn.primary { background:linear-gradient(135deg,#4fe3ee,#5b9dff); color:#04121c; border-color:transparent; box-shadow:0 8px 30px rgba(79,227,238,.25); }
@@ -92,14 +94,14 @@
 </head>
 <body>
 <nav><div class="wrap">
-  <a class="logo" href="#top">CREW<span>TWIN</span></a>
+  <a class="logo" href="/">CREW<span>TWIN</span></a><span class="tagline">QNX in Sky and Space</span>
   <div class="links"><a href="#how">How it works</a><a href="#indices">The science</a><a href="#crew">Pilots &amp; astronauts</a><a href="#scope">Scope</a>
     <a class="btn primary" href="/hud/">Open live demo</a></div>
 </div></nav>
 
 <header class="wrap hero" id="top">
   <div>
-    <span class="eyebrow"><i></i>BUILT ON QNX 8.0 RTOS</span>
+    <span class="eyebrow"><i></i>QNX IN SKY AND SPACE</span>
     <h1>Know when your crew is <em>fading</em>, before they do.</h1>
     <p class="lead">CrewTwin reads pilot and astronaut EEG and vitals in real time, drives a live digital twin of the crew member, flags drowsiness and overload, and keeps running even if a process crashes. On board. No ground link.</p>
     <div class="cta">
@@ -199,7 +201,7 @@
   </div>
 </div></section>
 
-<footer>CrewTwin · Built for the QNX Global Hackathon · Robotics &amp; Medical · <a href="https://github.com/saakshigoswami/CrewTwin" rel="noopener">GitHub</a></footer>
+<footer>CrewTwin · QNX in Sky and Space · Built for the QNX Global Hackathon · Robotics &amp; Medical · <a href="https://github.com/saakshigoswami/CrewTwin" rel="noopener">GitHub</a></footer>
 
 <script>
 (function () {
